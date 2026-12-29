@@ -19,7 +19,7 @@ free services, and manage a first-come, first-served queue.
 and behavior on busy realms still need player testing.
 
 [Download the alpha](https://github.com/Erzath/Wyft/releases) ·
-[CurseForge project](https://www.curseforge.com/projects/1917804) ·
+[CurseForge preview](https://www.curseforge.com/wow/addons/wyft-summons-portals-more/preview) ·
 [First live test](Wyft/README.md#first-live-test) ·
 [Report a bug](https://github.com/Erzath/Wyft/issues/new)
 

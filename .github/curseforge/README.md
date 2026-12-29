@@ -1,6 +1,6 @@
 # Wyft · CurseForge submission
 
-Project **1917804** · [Author dashboard](https://authors.curseforge.com/#/projects/1917804/description) · [Public project](https://www.curseforge.com/projects/1917804)
+Project **1917804** · [Author dashboard](https://authors.curseforge.com/#/projects/1917804/description) · [CurseForge preview](https://www.curseforge.com/wow/addons/wyft-summons-portals-more/preview)
 
 | Field | Value |
 | --- | --- |
