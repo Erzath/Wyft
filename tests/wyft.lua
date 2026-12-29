@@ -26,6 +26,8 @@ function widget:Hide() self.visible = false end
 function widget:SetShown(v) self.visible = v end
 function widget:IsShown() return self.visible and (not self.parent or self.parent:IsShown()) end
 function widget:SetEnabled(v) self.disabled = not v end
+widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
+widget.SetTexture, widget.SetHighlightTexture = noop, noop
 
 local function client(name, class)
     local w, objects = {}, {}
@@ -39,8 +41,14 @@ local function client(name, class)
         InviteUnit=function(target) w.invited=target end, date=os.date,
         C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
         SlashCmdList={}, tinsert=table.insert, UISpecialFrames={},
+        Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
+            GetWidth=function() return 140 end, GetHeight=function() return 140 end,
+            GetCenter=function() return 300,200 end, GetEffectiveScale=function() return 0.5 end},
+        GameTooltip={Hide=noop}, GetCursorPosition=function() return 150,140 end,
         CreateFrame=function(...)
             local o = frame(...)
+            if o.name == "WyftMinimapButton" then w.button = o end
+            if o.name == "WyftWindow" then w.window = o end
             objects[#objects+1] = o
             return o
         end,
@@ -97,6 +105,22 @@ end
 
 local driver = client("Warlock","WARLOCK")
 local a,b = client("Rider","MAGE"),client("Second","PRIEST")
+local icon = a.button
+assert(icon:IsShown())
+icon.scripts.OnClick(icon,"LeftButton")
+assert(not a.window:IsShown())
+icon.scripts.OnClick(icon,"RightButton")
+assert(a.window:IsShown())
+a.input("Destination city","")
+icon.scripts.OnDragStart()
+icon.scripts.OnUpdate()
+icon.scripts.OnDragStop()
+assert(not icon.scripts.OnUpdate and math.abs(a.db.minimapAngle - math.pi/2)<0.001)
+a.open("minimap hide")
+assert(not icon:IsShown())
+a.open("minimap reset")
+assert(icon:IsShown() and not a.db.minimapAngle)
+a.open("browse")
 assert(a.price("0")==0 and a.price("1.5")==150 and a.price("5.04")==504)
 for _,bad in ipairs({"1.234","-1","1e5","100000","abc",""}) do assert(not a.price(bad)) end
 a.start("Wrong class","0")

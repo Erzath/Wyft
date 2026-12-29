@@ -1,11 +1,12 @@
 ## Interface: 16001, 16002
 ## Title: Wyft
 ## Notes: Summons, Mage food, water and portals, and Rogue lockpicking. Type /wyft.
-## Version: 0.2.1-alpha
+## Version: 0.2.2-alpha
+## X-Curse-Project-ID: 1917804
 ## X-License: GPL-3.0-only
 ## Author: Wyft Contributors
 ## Category: Social
-## IconTexture: Interface\Icons\Spell_Shadow_Twilight
+## IconTexture: Interface\AddOns\Wyft\Icon
 ## SavedVariablesPerCharacter: WyftDB
 
 Market.lua

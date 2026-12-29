@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Game / class | World of Warcraft / Addons |
-| Project name | Wyft |
+| Project name | Wyft - Summons, Portals & More |
 | Summary | Find Warlock summons, Mage portals, food and water, or Rogue lockpicking in WoW Forever. Compare prices and queues, then book in game. |
 | Main category | Chat & Communication |
 | Additional categories | Warlock, Mage, Rogue |
@@ -33,7 +33,7 @@ Wyft uses in-game addon messages over one temporary channel and whispers. Listin
 
 ## First file
 
-In **Files**, upload [Wyft-0.2.1-alpha.zip](https://github.com/Erzath/Wyft/releases/download/v0.2.1-alpha/Wyft-0.2.1-alpha.zip) directly. Choose **Alpha**, **WoW Forever**, **1.60.1** and **1.60.2** (the targets in the TOC). No dependencies.
+In **Files**, upload the [latest Wyft ZIP](https://github.com/Erzath/Wyft/releases) directly. Choose **Alpha**, **WoW Forever**, **1.60.1** and **1.60.2** (the targets in the TOC). No dependencies.
 
 **Changelog:** First CurseForge alpha. Includes six service categories, price and queue sorting, booking and cancellation, skill filtering, local history, GPLv3 license and security policy.
 

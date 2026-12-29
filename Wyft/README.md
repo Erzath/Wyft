@@ -1,4 +1,4 @@
-# Wyft 0.2.1 alpha
+# Wyft 0.2.2 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -13,7 +13,9 @@ later for Mage and Rogue bookings.
 
 Exit the client and extract the zip into the game's `Interface\AddOns` folder.
 Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
-Enable Wyft on the character screen, then type `/wyft`.
+Enable Wyft on the character screen. Left-click the teal **W** near the
+lower left of your minimap to browse or close Wyft. Right-click to offer a
+service. Drag the icon around the rim to move it. Placement is per character.
 
 ## Browse and offer services
 
@@ -62,6 +64,8 @@ services. Wyft remembers each service's price separately.
 ## Commands
 
 - `/wyft` toggles the window. `/wyft browse` or `/wyft ride` opens the board.
+- `/wyft minimap reset` shows the icon at its starting position. Use
+  `/wyft minimap hide` or `/wyft minimap show` to change visibility.
 - `/wyft offer` or `/wyft drive` opens the provider queue. `/wyft stop` withdraws the listing
   without dropping current riders. Changing zones also withdraws it.
 - `/wyft add Name` adds someone who whispered you manually to your active

@@ -219,7 +219,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(muted, W.message or "Wyft 0.2.1 alpha   /   Drag the header to move"))
+    feedback:SetText(color(muted, W.message or "Wyft 0.2.2 alpha   /   Drag the header to move"))
 end
 
 local function choose(id)
@@ -235,6 +235,66 @@ local function choose(id)
         price:SetText(WyftDB.prices[id] or "1")
     end
     reset()
+end
+
+local function minimapButton()
+    local b = CreateFrame("Button", "WyftMinimapButton", Minimap)
+    b:SetSize(32, 32)
+    b:SetFrameStrata("MEDIUM")
+    b:SetFrameLevel(Minimap:GetFrameLevel() + 10)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture("Interface\\AddOns\\Wyft\\Icon")
+    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local function position()
+        local angle = WyftDB.minimapAngle or math.rad(225)
+        local x, y = math.cos(angle), math.sin(angle)
+        if GetMinimapShape and GetMinimapShape() == "SQUARE" then
+            local edge = math.max(math.abs(x), math.abs(y))
+            x, y = x / edge, y / edge
+        end
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", Minimap, "CENTER", x * (Minimap:GetWidth()/2 + 5), y * (Minimap:GetHeight()/2 + 5))
+    end
+    local function drag()
+        local x, y = GetCursorPosition()
+        local cx, cy = Minimap:GetCenter()
+        if not cx or not cy then return end
+        local scale = Minimap:GetEffectiveScale()
+        WyftDB.minimapAngle = math.atan2(y/scale - cy, x/scale - cx)
+        position()
+    end
+    b:SetScript("OnDragStart", function()
+        GameTooltip:Hide()
+        b:SetScript("OnUpdate", drag)
+    end)
+    b:SetScript("OnDragStop", function() b:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnHide", function() b:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnClick", function(_, mouse)
+        GameTooltip:Hide()
+        if mouse == "RightButton" then show("Drive")
+        elseif win:IsShown() then win:Hide()
+        else show("Ride") end
+    end)
+    b:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(b, "ANCHOR_LEFT")
+        GameTooltip:SetText("Wyft")
+        GameTooltip:AddLine("Left-click: Browse / close")
+        GameTooltip:AddLine("Right-click: Offer services")
+        GameTooltip:AddLine("Drag to move around the minimap")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return function(command)
+        if command == "reset" then WyftDB.minimapAngle = nil end
+        if command == "hide" then WyftDB.hideMinimap = true
+        elseif command == "show" or command == "reset" then WyftDB.hideMinimap = nil end
+        position()
+        b:SetShown(not WyftDB.hideMinimap)
+    end
 end
 
 function W.init()
@@ -291,16 +351,23 @@ function W.init()
     counter = label(win, 557, 568, 62)
     following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
+    local launcher
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
         cmd = cmd:lower()
-        if cmd == "add" then W.add(arg); show("Drive")
+        if cmd == "minimap" then
+            if launcher then launcher(arg == "" and "show" or arg:lower()) end
+        elseif cmd == "add" then W.add(arg); show("Drive")
         elseif cmd == "drive" or cmd == "offer" then show("Drive")
         elseif cmd == "history" then show("History")
         elseif cmd == "cancel" then W.cancel()
         elseif cmd == "stop" then W.stop()
         elseif cmd == "" and win:IsShown() then win:Hide()
         else show("Ride") end
+    end
+    if Minimap then
+        launcher = minimapButton()
+        launcher()
     end
     print(color(teal, "Wyft") .. "   /wyft to browse or /wyft offer to list a service.")
 end

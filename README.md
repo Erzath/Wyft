@@ -25,7 +25,9 @@ and behavior on busy realms still need player testing.
 ## Get started
 
 1. Extract the **Wyft** folder from the release asset into `Interface\AddOns`.
-2. Enable Wyft at character selection. Open `/wyft` on both characters.
+2. Enable Wyft at character selection. Left-click the minimap **W** or type
+   `/wyft` to browse. Right-click to offer services. Drag to reposition the
+   button, or use `/wyft minimap reset` to restore it.
 3. Use `/wyft offer` to post a service, price and landmark. Customers choose
    a category in **Browse**, check the listing and click **Book**.
 
