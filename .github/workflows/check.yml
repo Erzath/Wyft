@@ -12,7 +12,10 @@ jobs:
       - name: Simulate riders and drivers
         run: lua5.1 tests/wyft.lua
       - name: Package addon
-        run: mkdir build && cp -r Wyft build/
+        run: |
+          mkdir build
+          cp -r Wyft build/
+          cp LICENSE SECURITY.md build/Wyft/
       - uses: actions/upload-artifact@v4
         with:
           name: Wyft

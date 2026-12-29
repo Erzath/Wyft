@@ -1,4 +1,9 @@
-# Wyft 0.2.0 alpha
+# Wyft 0.2.1 alpha
+
+Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
+License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
+the release or [read the license online](https://github.com/Erzath/Wyft/blob/main/LICENSE).
+[Security policy and private reports](https://github.com/Erzath/Wyft/security/policy).
 
 An independent, free services board for WoW Forever. Wyft uses its own
 network. Version 0.1 clients still see summons. Both players need 0.2 or

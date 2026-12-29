@@ -1,6 +1,8 @@
 # Wyft
 
 [![Lua 5.1 checks](https://github.com/Erzath/Wyft/actions/workflows/check.yml/badge.svg)](https://github.com/Erzath/Wyft/actions/workflows/check.yml)
+[License: GPL-3.0-only](LICENSE) · [Security policy](SECURITY.md) ·
+[Report a vulnerability privately](https://github.com/Erzath/Wyft/security/advisories/new)
 
 Wyft is a free player services board for **WoW Forever**. Browse by service,
 location, price and queue length. Providers set their own prices, including
@@ -50,3 +52,10 @@ include a test demonstrating the effect on competing listings.
 
 When reporting an in-game issue, include your client build, Wyft version,
 the steps taken by each player, and any Lua error. Please redact player names.
+
+## License
+
+Copyright © 2026 Wyft contributors. Wyft is free software licensed under the
+[GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
+You may use, modify and redistribute Wyft under those terms. Wyft is
+provided without warranty.

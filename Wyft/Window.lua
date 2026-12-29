@@ -219,7 +219,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(muted, W.message or "Wyft 0.2.0 alpha   /   Drag the header to move"))
+    feedback:SetText(color(muted, W.message or "Wyft 0.2.1 alpha   /   Drag the header to move"))
 end
 
 local function choose(id)
