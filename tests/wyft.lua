@@ -56,6 +56,16 @@ local function client(name, class)
     w.event = objects[1].scripts.OnEvent
     w.event(nil,"PLAYER_LOGIN")
     w.open, w.db = env.SlashCmdList.WYFT, env.WyftDB
+    function w.input(hint, value)
+        for _,o in ipairs(objects) do
+            if o.hint and o.hint.text == hint and o:IsShown() then
+                o:SetText(value)
+                if o.scripts.OnTextChanged then o.scripts.OnTextChanged(o) end
+                return
+            end
+        end
+        error("No input: " .. hint)
+    end
     function w.click(text)
         for _,o in ipairs(objects) do
             if o.text == text and o:IsShown() and not o.disabled then
@@ -106,7 +116,7 @@ local rows = {{fare=500,waiting=0,creator=true},{fare=100,waiting=2},{fare=100,w
 assert(a.rank(rows,false)[1].waiting==1)
 assert(a.rank(rows,true)[1].fare==500)
 
-driver.click("Drive")
+driver.click("Offer")
 driver.click("Go online")
 deliver()
 assert(#a.search("tan",99)==0 and #a.search("TaN",100)==1)
@@ -177,4 +187,70 @@ now=now+20
 driver.tick()
 deliver()
 assert(#a.search("",0)==0)
-print("PASS: pricing, fair ranking, UI, booking, queue, sender checks, stale offers, heartbeat, expiry and history")
+local rogue = client("Keys", "ROGUE")
+rogue.start("Bank","1","food","20")
+assert(not rogue.driver)
+rogue.open("offer")
+rogue.input("Landmark (optional)","Bank")
+rogue.input("Your skill (per lock)", "250")
+rogue.click("Go online")
+deliver()
+assert(#a.search("Bank",100,false,"lock",250)==1 and #a.search("",100,false,"lock",251)==0)
+a.click("Lockpicking")
+a.input("Min. skill","251")
+assert(not pcall(a.click,"Book"))
+a.input("Min. skill","250")
+a.click("Book")
+deliver()
+rogue.click("Ready")
+deliver()
+assert(not rogue.invited and a.ride.status=="Ready to trade")
+rogue.click("Done")
+deliver()
+assert(a.db.history[1].service=="lock" and rogue.db.total==100)
+a.click("Offer")
+a.click("Go online")
+assert(not a.driver, "portal destination required")
+a.input("Destination city","Stormwind")
+a.input("Landmark (optional)","Inn")
+a.click("Go online")
+b.open("browse")
+deliver()
+assert(#b.search("Stormwind",100,false,"portal")==1 and #b.search("Tanaris",100,false,"portal")==1)
+b.click("Portal")
+b.click("Book")
+deliver()
+a.click("Invite")
+deliver()
+assert(a.invited=="Second" and b.ride.status=="Invite requested")
+a.click("Done")
+a.click("Close listing")
+deliver()
+for _,id in ipairs({"food","water","combo"}) do
+    local label = a.services[id].name
+    a.click(label)
+    a.input(a.services[id].hint,"0")
+    a.click("Go online")
+    assert(not a.driver)
+    a.input(a.services[id].hint,"40")
+    a.input("Total gold (0 = free)","0.25")
+    a.click("Go online")
+    deliver()
+    b.click(label)
+    b.click("Book")
+    deliver()
+    assert(b.ride.row.service==id and b.ride.row.spec=="40" and b.ride.row.fare==25)
+    a.click("Ready")
+    deliver()
+    assert(b.ride.status=="Ready to trade")
+    a.click("Done")
+    a.click("Close listing")
+    deliver()
+    assert(b.db.history[1].service==id and #b.search("",100,false,id)==0)
+end
+assert(a.db.total==175)
+for _,suffix in ipairs({"unknown|10","food|0","lock|-1","portal|","water|20|extra","summon|"}) do
+    ad("S|Alliance|4-1|100|1|Tanaris||"..suffix)
+end
+assert(not a.offers["outside-realm"])
+print("PASS: all six services, filters, pricing, ranking, booking, heartbeat, queue, history and message validation")

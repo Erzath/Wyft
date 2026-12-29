@@ -2,6 +2,8 @@ local _, W = ...
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
 local search, maximum, order, spot, price, toggle
+local categories, filter, offering, spec, skill = {}, nil, nil, nil, nil
+local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
 local fastest = false
 local teal, gold, muted = "58e2c7", "ffce72", "a5b8c8"
@@ -41,11 +43,11 @@ local function reset()
 end
 
 local function input(x, width, title, length, value, changed)
-    local hint = label(win, x, 86, width, "GameFontNormalSmall")
+    local hint = label(win, x, 119, width, "GameFontNormalSmall")
     hint:SetText(title)
     local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
     box:SetSize(width - 10, 26)
-    box:SetPoint("TOPLEFT", x + 5, -102)
+    box:SetPoint("TOPLEFT", x + 5, -135)
     box:SetMaxLetters(length)
     box:SetAutoFocus(false)
     box:SetText(value)
@@ -97,7 +99,7 @@ end
 local function makeRow(i)
     local r = CreateFrame("Frame", nil, win)
     r:SetSize(654, 41)
-    r:SetPoint("TOPLEFT", 18, -174 - (i-1)*43)
+    r:SetPoint("TOPLEFT", 18, -207 - (i-1)*43)
     fill(r, 0.075, 0.135, 0.18, i%2 == 0 and 0.65 or 1)
     r.title = label(r, 10, 5, 380)
     r.sub = label(r, 10, 23, 380, "GameFontHighlightSmall")
@@ -138,7 +140,10 @@ local function drawRow(r, item, index)
     if drive then
         r.place = W.location(item.row)
         title = "#" .. index .. "   " .. item.name
-        sub = (item.accepted and "Invite requested" or "Waiting") .. (item.manual and " (manual)" or "") .. "   /   " .. r.place
+        local group = W.services[item.row.service].group
+        r.invite:SetText(group and "Invite" or "Ready")
+        local status = group and "Invite requested" or "Ready to trade"
+        sub = (item.accepted and status or "Waiting") .. (item.manual and " (manual)" or "") .. "   /   " .. r.place
         fare = item.row.fare
         r.invite:SetEnabled(index == 1)
     elseif panel == "Ride" then
@@ -149,7 +154,7 @@ local function drawRow(r, item, index)
         r.book:SetEnabled(not W.ride and not W.driver and #W.queue == 0)
     else
         r.place = item.place
-        title = item.place
+        title = item.service and item.place or "Summon  /  " .. item.place
         sub = date("%d %b %H:%M", item.at) .. "   /   " .. item.role .. "   /   " .. item.name
         fare = item.fare
     end
@@ -165,29 +170,45 @@ function W.refresh(paging)
     if not W.dirty then return end
     W.dirty = false
     local ride, d = W.ride, W.driver
+    for id, b in pairs(categories) do
+        local browse = panel == "Ride"
+        local allowed = W.services[id] and W.services[id].class == W.class
+        b:SetShown(browse or (panel == "Drive" and allowed == true))
+        if browse then b:SetEnabled(id ~= (filter or "all"))
+        else b:SetEnabled(not d and id ~= offering and #W.queue == 0) end
+    end
+    local needSpec = panel == "Drive" and offering ~= nil and offering ~= "summon"
+    spec:SetShown(needSpec)
+    spec.hint:SetShown(needSpec)
+    skill:SetShown(panel == "Ride" and filter == "lock")
+    skill.hint:SetShown(panel == "Ride" and filter == "lock")
     cancel:SetShown(panel == "Ride" and ride ~= nil)
     if panel == "Ride" then
         local cap = maximum:GetText()
         local limit = cap == "" and math.huge or W.price(cap)
-        if not paging then results = W.search(search:GetText(), limit or -1, fastest) end
+        local minimum = filter == "lock" and skill:GetText() or ""
+        local validSkill = minimum == "" or minimum:match("^%d+$")
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, fastest, filter, tonumber(minimum)) end
         local message = #results .. " matches   /   Exact ties shuffled"
-        if not limit then message = "Enter a valid maximum, e.g. 1.50."
+        if not validSkill then message = "Enter the skill required for your lock."
+        elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(teal, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
-        detail:SetText(ride and W.location(ride.row) or "Choose a listing to request a summon. Pay the driver directly in game.")
+        detail:SetText(ride and W.location(ride.row) or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
         toggle:SetText(d and "Close listing" or "Go online")
-        toggle:SetEnabled(W.warlock and (d ~= nil or (#results == 0 and not ride)))
+        toggle:SetEnabled(offering ~= nil and (d ~= nil or (#results == 0 and not ride)))
+        spec:SetEnabled(not d)
         spot:SetEnabled(not d)
         price:SetEnabled(not d)
         summary:SetText(d and color(teal, W.location(d) .. "   /   " .. W.money(d.fare)) or
-            (W.warlock and "Offline   /   " .. (GetRealZoneText() or "") or "Only Warlocks can list summon services."))
-        detail:SetText("Invite in order. Summon and trade normally. Done logs the fare; X declines.   /wyft add Name")
+            (offering and "Offline   /   " .. W.services[offering].name .. "   /   " .. (GetRealZoneText() or "") or "Warlocks, Mages and Rogues can list services."))
+        detail:SetText("Serve in order. Done logs the quoted price; X declines. Add a customer with /wyft add Name.")
     else
         results = WyftDB.history
-        summary:SetText("Driver: " .. WyftDB.completed .. " completed   /   " .. W.money(WyftDB.total) .. " in quoted fares")
-        detail:SetText("Last 100 completions on this character. Fares are not verified payments.")
+        summary:SetText("Provider: " .. WyftDB.completed .. " completed   /   " .. W.money(WyftDB.total) .. " quoted")
+        detail:SetText("Last 100 completions on this character. Prices are not verified payments.")
     end
     local pages = math.max(1, math.ceil(#results / 8))
     page = math.min(page, pages)
@@ -198,12 +219,27 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(muted, W.message or "Wyft 0.1.0 alpha   /   Drag the header to move"))
+    feedback:SetText(color(muted, W.message or "Wyft 0.2.0 alpha   /   Drag the header to move"))
+end
+
+local function choose(id)
+    if panel == "Ride" then
+        filter = id
+        if id == "all" then filter = nil end
+        skill:ClearFocus()
+    else
+        offering = id
+        spec:ClearFocus()
+        spec.hint:SetText(W.services[id].hint or "")
+        spec:SetText(presets[id] or "")
+        price:SetText(WyftDB.prices[id] or "1")
+    end
+    reset()
 end
 
 function W.init()
     win = CreateFrame("Frame", "WyftWindow", UIParent)
-    win:SetSize(690, 568)
+    win:SetSize(690, 601)
     win:SetPoint("CENTER")
     win:SetFrameStrata("DIALOG")
     win:SetClampedToScreen(true)
@@ -216,46 +252,55 @@ function W.init()
     tinsert(UISpecialFrames, "WyftWindow")
     fill(win, 0.027, 0.061, 0.09, 0.98)
     local title = label(win, 20, 14, 400, "GameFontNormalLarge")
-    title:SetText(color(teal, "WYFT") .. color(muted, "   /   Summons"))
+    title:SetText(color(teal, "WYFT") .. color(muted, "   /   Player services"))
     network = label(win, 500, 17, 150)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -3, -4)
     for i, name in ipairs({"Ride", "Drive", "History"}) do
-        tabs[name] = button(win, 18 + (i-1)*124, 46, 120, name, function() show(name) end)
+        local titleText = ({Ride="Browse", Drive="Offer"})[name] or name
+        tabs[name] = button(win, 18 + (i-1)*124, 46, 120, titleText, function() show(name) end)
     end
-    search = input(22, 296, "Destination or landmark", 80, "", reset)
+    categories.all = button(win, 18, 79, 60, "All", function() choose("all") end)
+    for i, id in ipairs(W.categories) do
+        local info = W.services[id]
+        if not offering and info.class == W.class then offering = id end
+        categories[id] = button(win, 79 + (i-1)*99, 79, 98, info.name, function() choose(id) end)
+    end
+    search = input(22, 190, "Service, city or landmark", 80, "", reset)
+    skill = input(220, 100, "Min. skill", 3, "", reset)
     maximum = input(332, 134, "Max gold (optional)", 8, "", reset)
     order = button(win, 482, 102, 188, "Lowest price first", function(self)
         fastest = not fastest
         self:SetText(fastest and "Shortest queue first" or "Lowest price first")
         reset()
     end)
-    spot = input(22, 296, "Landmark in your zone (optional)", 48, "", nil)
-    price = input(332, 134, "Gold (0 = free)", 8, WyftDB.price, nil)
+    spot = input(22, 148, "Landmark (optional)", 48, "", nil)
+    spec = input(178, 145, offering and W.services[offering].hint or "", 48, presets[offering] or "", nil)
+    price = input(332, 134, "Total gold (0 = free)", 8, WyftDB.prices[offering] or "1", nil)
     toggle = button(win, 482, 102, 188, "Go online", function()
-        if W.driver then W.stop() else W.start(spot:GetText(), price:GetText()) end
+        if W.driver then W.stop() else W.start(spot:GetText(), price:GetText(), offering, spec:GetText()) end
         W.refresh()
     end)
-    controls = {Ride={search,maximum,order}, Drive={spot,price,toggle}}
-    summary = label(win, 22, 133, 535)
-    detail = label(win, 22, 153, 650, "GameFontHighlightSmall")
-    cancel = button(win, 566, 129, 104, "Cancel", function() W.cancel(); W.refresh() end)
+    controls = {Ride={search,maximum,order,skill}, Drive={spot,price,toggle,spec}}
+    summary = label(win, 22, 166, 535)
+    detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
+    cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow(i) end
-    feedback = label(win, 20, 535, 468, "GameFontHighlightSmall")
-    previous = button(win, 495, 528, 46, "<", function() changePage(-1) end)
-    counter = label(win, 557, 535, 62)
-    following = button(win, 622, 528, 46, ">", function() changePage(1) end)
+    feedback = label(win, 20, 568, 468, "GameFontHighlightSmall")
+    previous = button(win, 495, 561, 46, "<", function() changePage(-1) end)
+    counter = label(win, 557, 568, 62)
+    following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
         cmd = cmd:lower()
         if cmd == "add" then W.add(arg); show("Drive")
-        elseif cmd == "drive" then show("Drive")
+        elseif cmd == "drive" or cmd == "offer" then show("Drive")
         elseif cmd == "history" then show("History")
         elseif cmd == "cancel" then W.cancel()
         elseif cmd == "stop" then W.stop()
         elseif cmd == "" and win:IsShown() then win:Hide()
         else show("Ride") end
     end
-    print(color(teal, "Wyft") .. "   /wyft to find a summon or /wyft drive to list.")
+    print(color(teal, "Wyft") .. "   /wyft to browse or /wyft offer to list a service.")
 end

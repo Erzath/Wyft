@@ -38,7 +38,13 @@ end
 local function advertise()
     local d = W.driver
     if not d or not W.channelID then return end
-    local ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
+    -- Old clients understand A as a summon. Never expose other services as A.
+    local ok
+    if d.service == "summon" then
+        ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
+    else
+        ok = send(nil, "S", faction, d.token, d.fare, #queue, d.zone, d.spot, d.service, d.spec)
+    end
     nextAd = GetTime() + (ok and 20 or 8)
     if W.adFailed ~= (not ok) then
         W.adFailed = not ok
@@ -46,15 +52,20 @@ local function advertise()
     end
 end
 
-function W.start(spot, price)
-    if not W.warlock then return W.notice("Only Warlocks can list summons.") end
+function W.start(spot, price, service, spec)
+    service, spec = service or "summon", spec or ""
+    local info = W.services[service]
+    if not info or info.class ~= W.class then return W.notice("Your class cannot offer this service.") end
+    if not W.validSpec(service, spec) then
+        return W.notice(service == "portal" and "Enter a destination city (up to 48 bytes)." or "Enter a whole number from 1 to 999.")
+    end
     if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
     local zone, fare = GetRealZoneText(), W.price(price)
     if not valid(zone, 80) or zone == "" then return W.notice("Zone unavailable.") end
     if not valid(spot, 48) then return W.notice("Use a short landmark without | or control characters.") end
     if not fare then return W.notice("Enter gold from 0 to 99999.99, e.g. 1.50.") end
-    WyftDB.price = price
-    W.driver = {zone=zone, spot=spot, fare=fare, token=token()}
+    WyftDB.prices[service] = price
+    W.driver = {zone=zone, spot=spot, fare=fare, token=token(), service=service, spec=spec}
     W.notice("Listing " .. W.location(W.driver) .. " for " .. W.money(fare) .. ".")
     advertise()
 end
@@ -67,9 +78,9 @@ end
 
 local function record(role, other, row)
     local history = WyftDB.history
-    table.insert(history, 1, {role=role, name=other, place=W.location(row), fare=row.fare, at=time()})
+    table.insert(history, 1, {role=role, name=other, place=W.location(row), fare=row.fare, at=time(), service=row.service})
     history[101] = nil
-    if role == "Driver" then
+    if role == "Provider" then
         WyftDB.completed = WyftDB.completed + 1
         WyftDB.total = WyftDB.total + row.fare
     end
@@ -109,7 +120,7 @@ end
 function W.resolve(q, done)
     for i, entry in ipairs(queue) do
         if entry == q then
-            if done then record("Driver", q.name, q.row) end
+            if done then record("Provider", q.name, q.row) end
             remove(i, done and "F" or "D")
             W.notice(q.name .. (done and " marked complete." or " removed from queue."))
             return
@@ -118,13 +129,18 @@ function W.resolve(q, done)
 end
 
 function W.invite(q)
-    if queue[1] ~= q then return W.notice("Invite the first rider in line.") end
+    if queue[1] ~= q then return W.notice("Serve the first customer in line.") end
+    if not W.services[q.row.service].group then
+        q.accepted = true
+        reply(1)
+        return W.notice("Ready for " .. q.name .. ". Complete the trade in game.")
+    end
     if InCombatLockdown() then return W.notice("Try again outside combat.") end
     local invite = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
     if not invite or not pcall(invite, q.name) then return W.notice("Invite manually: /invite " .. q.name) end
     q.accepted = true
     reply(1)
-    W.notice("Invite requested for " .. q.name .. ". Check your party before summoning.")
+    W.notice("Invite requested for " .. q.name .. ". Check your party before casting.")
 end
 
 local function enqueue(name, id, manual)
@@ -138,7 +154,7 @@ end
 
 function W.add(name)
     if not valid(name, 64) or not name:match("^[%a\128-\255][%a\128-\255%-]*$") or not enqueue(name, token(), true) then
-        W.notice("Use /wyft add Name while listed, with room for a new rider.")
+        W.notice("Use /wyft add Name while listed, with room for a new customer.")
     end
 end
 
@@ -151,22 +167,29 @@ local function receive(p, text, route, sender, _, language, localID)
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
     local from, now = key(sender), GetTime()
-    local kind, id, a, b, c, zone, spot, extra = strsplit("|", text)
+    local kind, id, a, b, c, zone, spot, service, spec, extra = strsplit("|", text)
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
         local old = offers[from]
         if kind == "X" and old and old.token == id then
             offers[from], W.dirty = nil, true
-        elseif kind == "A" and id == faction and identifier(a) and not extra
+            return
+        end
+        if kind == "A" and not service then
+            service, spec = "summon", ""
+        elseif kind ~= "S" or service == "summon" then
+            return
+        end
+        if id == faction and identifier(a) and not extra and W.validSpec(service, spec)
            and b and b:match("^%d+$") and #b <= 7 and c and c:match("^[0-8]$")
            and valid(zone, 80) and zone ~= "" and valid(spot, 48) then
             if old and old.token == a and old.fare == tonumber(b) and old.zone == zone
-               and old.spot == spot and old.waiting == tonumber(c) then
+               and old.spot == spot and old.waiting == tonumber(c) and old.service == service and old.spec == spec then
                 old.expires = now + 65
                 return
             end
             offers[from] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
-                            zone=zone, spot=spot, expires=now+65}
+                            zone=zone, spot=spot, expires=now+65, service=service, spec=spec}
             W.dirty = true
         end
         return
@@ -192,13 +215,14 @@ local function receive(p, text, route, sender, _, language, localID)
     local ride = W.ride
     if not ride or key(ride.row.name) ~= from or ride.id ~= id then return end
     if (kind == "Q" or kind == "I") and a and a:match("^[1-8]$") then
-        local status = kind == "I" and "Invite requested" or "Queue #" .. a
+        local ready = W.services[ride.row.service].group and "Invite requested" or "Ready to trade"
+        local status = kind == "I" and ready or "Queue #" .. a
         if ride.status ~= status then W.notice(sender .. ": " .. status) end
         ride.status, ride.expires = status, now + 75
     elseif kind == "F" or kind == "D" then
-        if kind == "F" then record("Rider", sender, ride.row) end
+        if kind == "F" then record("Customer", sender, ride.row) end
         W.ride = nil
-        W.notice(kind == "F" and "Driver marked your ride complete." or "Request declined or listing changed.")
+        W.notice(kind == "F" and "Provider marked your booking complete." or "Request declined or listing changed.")
     end
 end
 
@@ -232,7 +256,7 @@ local function tick()
     local ride = W.ride
     if ride and now >= ride.expires then
         W.cancel()
-        W.notice("Booking timed out. Check with the driver before rebooking.")
+        W.notice("Booking timed out. Check with the provider before rebooking.")
     elseif ride and now >= nextPing and ride.status ~= "Request sent" then
         nextPing = now + 20
         send(ride.row.name, "H", ride.id)
@@ -250,10 +274,11 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
-        WyftDB = WyftDB or {price="1", history={}, completed=0, total=0}
+        WyftDB = WyftDB or {history={}, completed=0, total=0}
+        WyftDB.prices = WyftDB.prices or {summon=WyftDB.price or "1"}
         realm = GetNormalizedRealmName() or GetRealmName():gsub("%s", "")
         me, faction = key(UnitName("player")), UnitFactionGroup("player")
-        W.warlock = select(2, UnitClass("player")) == "WARLOCK"
+        W.class = select(2, UnitClass("player"))
         C_ChatInfo.RegisterAddonMessagePrefix(prefix)
         W.init()
         C_Timer.NewTicker(1, tick)

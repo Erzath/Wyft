@@ -1,13 +1,38 @@
-# Wyft 0.1.0 alpha
+# Wyft 0.2.0 alpha
 
-An independent, free Warlock summon board for WoW Forever. Wyft uses its own
-network; it won't display Wuber listings. For a first test, bring a friend.
+An independent, free services board for WoW Forever. Wyft uses its own
+network. Version 0.1 clients still see summons. Both players need 0.2 or
+later for Mage and Rogue bookings.
 
 ## Install
 
 Exit the client and extract the zip into the game's `Interface\AddOns` folder.
 Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
 Enable Wyft on the character screen, then type `/wyft`.
+
+## Browse and offer services
+
+Use `/wyft` to browse. Choose a category, set a maximum price if desired,
+and search the service, destination or meeting point. In **Lockpicking**,
+enter the skill your lock requires under **Min. skill**.
+
+Use `/wyft offer` to list one service at a time. Enter a nearby landmark;
+Wyft adds your current zone. The price is the total for one booking:
+
+- **Warlock:** one summon to your location.
+- **Mage portal:** enter the destination city. The listed zone is where
+  customers meet you, not where the portal takes them.
+- **Mage food or water:** enter the number of items, not stacks. For
+  **Food + water**, entering `20` means 20 food **and** 20 water. Confirm
+  the item rank with your customer before trading.
+- **Rogue:** enter your current lockpicking skill and charge per lock.
+  The customer can put their lockbox in the trade window's non-traded slot.
+
+Use **Invite** for summons and portals. For other services, click **Ready**
+to tell the first customer to trade without sending a party invitation.
+Perform all casts, trades and payments manually. Click **Done** to log the
+quoted price. Close the listing and clear pending bookings before switching
+services. Wyft remembers each service's price separately.
 
 ## First live test
 
@@ -31,16 +56,16 @@ Enable Wyft on the character screen, then type `/wyft`.
 
 ## Commands
 
-- `/wyft` toggles the window. `/wyft ride` opens the board.
-- `/wyft drive` opens the driver queue. `/wyft stop` withdraws the listing
+- `/wyft` toggles the window. `/wyft browse` or `/wyft ride` opens the board.
+- `/wyft offer` or `/wyft drive` opens the provider queue. `/wyft stop` withdraws the listing
   without dropping current riders. Changing zones also withdraws it.
 - `/wyft add Name` adds someone who whispered you manually to your active
   queue. They don't need Wyft. Manual entries stay until you remove them
   or reload. Use `/invite Name` if the client blocks the invite button.
-- `/wyft cancel` cancels your rider request.
-- `/wyft history` shows up to 100 recent completions, plus lifetime driver
-  totals. These are quoted fares, not measured gold income. This data and
-  the last price are stored per character in `WyftDB`.
+- `/wyft cancel` cancels your request.
+- `/wyft history` shows up to 100 recent completions, plus lifetime provider
+  totals. These are quoted prices, not measured gold income. This data and
+  the last prices are stored per character in `WyftDB`.
 
 ## What determines order?
 
@@ -48,15 +73,15 @@ Enable Wyft on the character screen, then type `/wyft`.
 price cap. Lowest price first breaks ties by queue length. Shortest queue
 first breaks ties by price. Each new result set shuffles exact ties locally.
 No name, donor status, creator flag, previous earnings or advertising frequency
-is a ranking input. The rider chooses the actual driver. Queue order is arrival
-order at the driver; only the first entry has an enabled invite button.
+is a ranking input. The customer chooses the provider. Queue order is arrival
+order at the provider; only the first entry has an enabled Invite or Ready button.
 
 ## Alpha limits
 
 This build targets interfaces 16001 and 16002. Real-client channel delivery,
 party permissions and behavior at scale still need live testing. Listings
-are self-reported, one per sending character. No server verifies readiness,
-price, destination or payment. The zone is the driver's current zone; landmark
+are self-reported, one per sending character. No server verifies skill, spells,
+inventory, price, destination or payment. The zone is the provider's current zone; landmark
 text is optional. The board is not a global registry: clients must be able to
 communicate on the same channel. There is no cross-layer guarantee.
 

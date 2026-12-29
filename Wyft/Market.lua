@@ -1,5 +1,32 @@
 local _, W = ...
 
+W.services = {
+    summon = {name="Summon", class="WARLOCK", group=true},
+    portal = {name="Portal", class="MAGE", group=true, hint="Destination city"},
+    food = {name="Food", class="MAGE", hint="Quantity (e.g. 20)"},
+    water = {name="Water", class="MAGE", hint="Quantity (e.g. 20)"},
+    combo = {name="Food + water", class="MAGE", hint="Quantity of each"},
+    lock = {name="Lockpicking", class="ROGUE", hint="Your skill (per lock)"},
+}
+W.categories = {"summon", "portal", "food", "water", "combo", "lock"}
+
+function W.validSpec(service, spec)
+    if not W.services[service] or type(spec) ~= "string" then return false end
+    if service == "summon" then return spec == "" end
+    if service == "portal" then
+        return #spec <= 48 and spec:find("%S") ~= nil and not spec:find("[%c|]")
+    end
+    return #spec <= 3 and spec:match("^[1-9]%d*$") ~= nil
+end
+
+function W.description(row)
+    local name = W.services[row.service].name
+    if row.service == "summon" then return name end
+    if row.service == "portal" then return name .. " to " .. row.spec end
+    if row.service == "lock" then return name .. " (skill " .. row.spec .. ", 1 lock)" end
+    return name .. " x" .. row.spec .. (row.service == "combo" and " each" or "")
+end
+
 -- Rank only public service attributes. Shuffle before a stable insertion sort
 -- so exact ties never depend on names, table iteration or message order.
 function W.rank(rows, fastest, random)
@@ -25,13 +52,16 @@ function W.rank(rows, fastest, random)
 end
 
 function W.location(row)
-    return row.zone .. (row.spot == "" and "" or " - " .. row.spot)
+    local place = row.zone .. (row.spot == "" and "" or " - " .. row.spot)
+    return W.description(row) .. "  /  " .. place
 end
 
-function W.search(query, limit, fastest)
+function W.search(query, limit, fastest, category, minSkill)
     local rows = {}
     for _, row in pairs(W.offers) do
-        if row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
+        if (not category or category == row.service)
+           and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
+           and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
            and W.location(row):lower():find(query:lower(), 1, true) then
             rows[#rows + 1] = row
         end

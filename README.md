@@ -2,9 +2,16 @@
 
 [![Lua 5.1 checks](https://github.com/Erzath/Wyft/actions/workflows/check.yml/badge.svg)](https://github.com/Erzath/Wyft/actions/workflows/check.yml)
 
-Wyft is a free Warlock summon board for **WoW Forever**. Riders compare
-destinations, fares and queue lengths. Warlocks set their own fares, including
-free summons, and manage a first-come, first-served queue.
+Wyft is a free player services board for **WoW Forever**. Browse by service,
+location, price and queue length. Providers set their own prices, including
+free services, and manage a first-come, first-served queue.
+
+| Class | Services | Price covers |
+| --- | --- | --- |
+| Warlock | Summon | One summon to the advertised location |
+| Mage | Portal | One portal from the meeting point to the listed city |
+| Mage | Food, water, or both | The listed quantity, per item type for combo packs |
+| Rogue | Lockpicking | One lock; filter by minimum skill |
 
 **Alpha:** the simulated clients pass local tests. In-game discovery, invitations
 and behavior on busy realms still need player testing.
@@ -17,8 +24,8 @@ and behavior on busy realms still need player testing.
 
 1. Extract the **Wyft** folder from the release asset into `Interface\AddOns`.
 2. Enable Wyft at character selection. Open `/wyft` on both characters.
-3. As a Warlock, use `/wyft drive` to post a fare and landmark. As a rider,
-   search for the destination and click **Book**.
+3. Use `/wyft offer` to post a service, price and landmark. Customers choose
+   a category in **Browse**, check the listing and click **Book**.
 
 Wyft uses its own network. For your first test, bring a friend on the same
 realm and faction. See the [player guide](Wyft/README.md) for all commands.
@@ -27,9 +34,9 @@ realm and faction. See the [player guide](Wyft/README.md) for all commands.
 
 | Where to look | What to check |
 | --- | --- |
-| [Market.lua](Wyft/Market.lua) | Fare first, then queue length, or the reverse if the rider prefers. Exact ties are shuffled locally. |
+| [Market.lua](Wyft/Market.lua) | Price first, then queue length, or the reverse if the customer prefers. Exact ties are shuffled locally. |
 | [Network.lua](Wyft/Network.lua) | Listing expiry, request IDs, sender checks, and queue order. |
-| [Window.lua](Wyft/Window.lua) | What a rider sees and how a driver is selected. |
+| [Window.lua](Wyft/Window.lua) | What a customer sees and how a provider is selected. |
 | [Simulated clients](tests/wyft.lua) | Tie permutations, stale fares, cancellations, timeouts and booking flow. |
 
 Names identify who to contact. They don't determine ranking. Neither payment
