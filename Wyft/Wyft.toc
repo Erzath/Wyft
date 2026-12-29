@@ -1,0 +1,12 @@
+## Interface: 16001, 16002
+## Title: Wyft
+## Notes: Find a Warlock or run a summon queue. Type /wyft to begin.
+## Version: 0.1.0-alpha
+## Author: Wyft Contributors
+## Category: Transportation
+## IconTexture: Interface\Icons\Spell_Shadow_Twilight
+## SavedVariablesPerCharacter: WyftDB
+
+Market.lua
+Network.lua
+Window.lua

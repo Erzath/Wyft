@@ -1,0 +1,13 @@
+# This workspace also contains unrelated addons and local game data.
+/*
+!/.gitignore
+!/README.md
+!/Wyft/
+!/tests/
+!/docs/
+!/.github/
+*.zip
+*.bak
+*.log
+Thumbs.db
+.DS_Store

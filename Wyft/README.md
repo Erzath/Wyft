@@ -1,0 +1,68 @@
+# Wyft 0.1.0 alpha
+
+An independent, free Warlock summon board for WoW Forever. Wyft uses its own
+network; it won't display Wuber listings. For a first test, bring a friend.
+
+## Install
+
+Exit the client and extract the zip into the game's `Interface\AddOns` folder.
+Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
+Enable Wyft on the character screen, then type `/wyft`.
+
+## First live test
+
+1. On two same-faction characters on the same realm, open `/wyft`. Look for
+   **Channel joined** on both. This indicates local channel membership, not
+   confirmed delivery to other players. Wyft uses one temporary custom channel
+   slot starting when you open it. If joining stalls, check for a free slot.
+2. On a Warlock, open `/wyft drive`. Enter a landmark and gold price (`1.50`
+   means 1g 50s; `0` is free). Check that you have the spell, a Soul Shard and
+   assistants ready. Click **Go online**. Closing the window keeps you listed.
+3. On the rider, wait up to 20 seconds for an advertisement. Search by zone
+   or landmark, optionally enter a maximum gold price, and click **Book**.
+   Verify both screens show the same fare and queue position. Try cancelling
+   once, verify removal on the driver, and book again.
+4. As driver, click **Invite** for the first rider. Check the party invite
+   actually arrived. Summon and trade normally. Click **Done** to log the
+   quoted fare on both clients, or **X** to decline. Check `/wyft history`.
+5. Close the listing and confirm it disappears on the rider. A lost withdrawal
+   expires after 65 seconds. Try `/reload` on one side during a second test:
+   the other side should clear the abandoned booking within 75 seconds.
+
+## Commands
+
+- `/wyft` toggles the window. `/wyft ride` opens the board.
+- `/wyft drive` opens the driver queue. `/wyft stop` withdraws the listing
+  without dropping current riders. Changing zones also withdraws it.
+- `/wyft add Name` adds someone who whispered you manually to your active
+  queue. They don't need Wyft. Manual entries stay until you remove them
+  or reload. Use `/invite Name` if the client blocks the invite button.
+- `/wyft cancel` cancels your rider request.
+- `/wyft history` shows up to 100 recent completions, plus lifetime driver
+  totals. These are quoted fares, not measured gold income. This data and
+  the last price are stored per character in `WyftDB`.
+
+## What determines order?
+
+`Market.lua` filters expired and full listings, then applies your search and
+price cap. Lowest price first breaks ties by queue length. Shortest queue
+first breaks ties by price. Each new result set shuffles exact ties locally.
+No name, donor status, creator flag, previous earnings or advertising frequency
+is a ranking input. The rider chooses the actual driver. Queue order is arrival
+order at the driver; only the first entry has an enabled invite button.
+
+## Alpha limits
+
+This build targets interfaces 16001 and 16002. Real-client channel delivery,
+party permissions and behavior at scale still need live testing. Listings
+are self-reported, one per sending character. No server verifies readiness,
+price, destination or payment. The zone is the driver's current zone; landmark
+text is optional. The board is not a global registry: clients must be able to
+communicate on the same channel. There is no cross-layer guarantee.
+
+Network messages use prefix `WYFT1`. Listings go to `WyftSummons` every
+20 seconds. Booking requests and status updates use addon whispers with
+listing and request IDs. Pending requests time out after 15 seconds;
+confirmed bookings exchange heartbeats every 20 seconds. Active listings
+and queues are session-only. If a message is lost, confirm with the other
+player before booking again.

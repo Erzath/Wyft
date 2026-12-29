@@ -1,0 +1,261 @@
+local _, W = ...
+local prefix, channel = "WYFT1", "WyftSummons"
+local offers, queue = {}, {}
+W.offers, W.queue, W.capacity = offers, queue, 8
+local nextJoin, nextAd, nextPing, serial = 0, 0, 0, 0
+local active, me, realm, faction
+local function key(name)
+    if not name:find("-", 1, true) then name = name .. "-" .. realm end
+    return name:lower()
+end
+
+local function token()
+    serial = serial + 1
+    return time() .. "-" .. serial
+end
+
+function W.notice(text)
+    W.message = text
+    print("|cff51e1c1Wyft:|r " .. text)
+    W.dirty = true
+end
+
+local function valid(text, size)
+    return type(text) == "string" and #text <= size and not text:find("[%c|]")
+end
+
+local function send(target, ...)
+    local route = target and "WHISPER" or "CHANNEL"
+    target = target or W.channelID
+    if not target then return false end
+    local data = table.concat({...}, "|")
+    if #data > 250 then return false end
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, prefix, data, route, target)
+    local codes = Enum and Enum.SendAddonMessageResult
+    return ok and (result == nil or result == true or result == (codes and codes.Success or 0))
+end
+
+local function advertise()
+    local d = W.driver
+    if not d or not W.channelID then return end
+    local ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
+    nextAd = GetTime() + (ok and 20 or 8)
+    if W.adFailed ~= (not ok) then
+        W.adFailed = not ok
+        if not ok then W.notice("Listing send failed. Retrying.") end
+    end
+end
+
+function W.start(spot, price)
+    if not W.warlock then return W.notice("Only Warlocks can list summons.") end
+    if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
+    local zone, fare = GetRealZoneText(), W.price(price)
+    if not valid(zone, 80) or zone == "" then return W.notice("Zone unavailable.") end
+    if not valid(spot, 48) then return W.notice("Use a short landmark without | or control characters.") end
+    if not fare then return W.notice("Enter gold from 0 to 99999.99, e.g. 1.50.") end
+    WyftDB.price = price
+    W.driver = {zone=zone, spot=spot, fare=fare, token=token()}
+    W.notice("Listing " .. W.location(W.driver) .. " for " .. W.money(fare) .. ".")
+    advertise()
+end
+
+function W.stop()
+    if W.driver then send(nil, "X", W.driver.token) end
+    W.driver, W.adFailed = nil, false
+    W.notice("Listing closed. Existing requests stay in your queue.")
+end
+
+local function record(role, other, row)
+    local history = WyftDB.history
+    table.insert(history, 1, {role=role, name=other, place=W.location(row), fare=row.fare, at=time()})
+    history[101] = nil
+    if role == "Driver" then
+        WyftDB.completed = WyftDB.completed + 1
+        WyftDB.total = WyftDB.total + row.fare
+    end
+end
+
+function W.book(row)
+    if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
+    if offers[key(row.name)] ~= row or row.expires <= GetTime() then
+        return W.notice("That offer has changed. Please choose again.")
+    end
+    local id = token()
+    if not send(row.name, "R", id, row.token) then return W.notice("Request failed to send.") end
+    W.ride = {id=id, row=row, status="Request sent", expires=GetTime()+15}
+    W.notice("Requested " .. W.location(row) .. " from " .. row.name .. " for " .. W.money(row.fare) .. ".")
+end
+
+function W.cancel()
+    local ride = W.ride
+    if not ride then return end
+    send(ride.row.name, "C", ride.id)
+    W.ride = nil
+    W.notice("Request cancelled.")
+end
+
+local function reply(i)
+    local q = queue[i]
+    if not q.manual then send(q.name, q.accepted and "I" or "Q", q.id, i) end
+end
+
+local function remove(i, reason)
+    local q = table.remove(queue, i)
+    if reason and not q.manual then send(q.name, reason, q.id) end
+    for j = i, #queue do reply(j) end
+    W.dirty = true
+end
+
+function W.resolve(q, done)
+    for i, entry in ipairs(queue) do
+        if entry == q then
+            if done then record("Driver", q.name, q.row) end
+            remove(i, done and "F" or "D")
+            W.notice(q.name .. (done and " marked complete." or " removed from queue."))
+            return
+        end
+    end
+end
+
+function W.invite(q)
+    if queue[1] ~= q then return W.notice("Invite the first rider in line.") end
+    if InCombatLockdown() then return W.notice("Try again outside combat.") end
+    local invite = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
+    if not invite or not pcall(invite, q.name) then return W.notice("Invite manually: /invite " .. q.name) end
+    q.accepted = true
+    reply(1)
+    W.notice("Invite requested for " .. q.name .. ". Check your party before summoning.")
+end
+
+local function enqueue(name, id, manual)
+    if not W.driver or #queue >= W.capacity or key(name) == me then return false end
+    for _, q in ipairs(queue) do if key(q.name) == key(name) then return false end end
+    queue[#queue+1] = {name=name, id=id, row=W.driver, manual=manual, expires=GetTime()+75}
+    reply(#queue)
+    W.notice(name .. " joined your queue (#" .. #queue .. ").")
+    return true
+end
+
+function W.add(name)
+    if not valid(name, 64) or not name:match("^[%a\128-\255][%a\128-\255%-]*$") or not enqueue(name, token(), true) then
+        W.notice("Use /wyft add Name while listed, with room for a new rider.")
+    end
+end
+
+local function identifier(s)
+    return s and #s <= 24 and s:match("^%d+%-%d+$")
+end
+
+local declineCooldown = {}
+local function receive(p, text, route, sender, _, language, localID)
+    if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
+       or type(text) ~= "string" or #text > 250 then return end
+    local from, now = key(sender), GetTime()
+    local kind, id, a, b, c, zone, spot, extra = strsplit("|", text)
+    if route == "CHANNEL" then
+        if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
+        local old = offers[from]
+        if kind == "X" and old and old.token == id then
+            offers[from], W.dirty = nil, true
+        elseif kind == "A" and id == faction and identifier(a) and not extra
+           and b and b:match("^%d+$") and #b <= 7 and c and c:match("^[0-8]$")
+           and valid(zone, 80) and zone ~= "" and valid(spot, 48) then
+            if old and old.token == a and old.fare == tonumber(b) and old.zone == zone
+               and old.spot == spot and old.waiting == tonumber(c) then
+                old.expires = now + 65
+                return
+            end
+            offers[from] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
+                            zone=zone, spot=spot, expires=now+65}
+            W.dirty = true
+        end
+        return
+    end
+    if route ~= "WHISPER" or not identifier(id) then return end
+    if kind == "R" or kind == "C" or kind == "H" then
+        for i, q in ipairs(queue) do
+            if not q.manual and key(q.name) == from and q.id == id then
+                if kind == "C" then remove(i); W.notice(sender .. " cancelled.")
+                elseif now >= q.expires - 70 then q.expires = now + 75; reply(i) end
+                return
+            end
+        end
+        if kind == "R" and identifier(a) then
+            if W.driver and a == W.driver.token and enqueue(sender, id) then return end
+            if not declineCooldown[from] then
+                declineCooldown[from] = now + 2
+                send(sender, "D", id)
+            end
+        end
+        return
+    end
+    local ride = W.ride
+    if not ride or key(ride.row.name) ~= from or ride.id ~= id then return end
+    if (kind == "Q" or kind == "I") and a and a:match("^[1-8]$") then
+        local status = kind == "I" and "Invite requested" or "Queue #" .. a
+        if ride.status ~= status then W.notice(sender .. ": " .. status) end
+        ride.status, ride.expires = status, now + 75
+    elseif kind == "F" or kind == "D" then
+        if kind == "F" then record("Rider", sender, ride.row) end
+        W.ride = nil
+        W.notice(kind == "F" and "Driver marked your ride complete." or "Request declined or listing changed.")
+    end
+end
+
+local function tick()
+    local now = GetTime()
+    if active then
+        local id = GetChannelName(channel)
+        if not W.channelID and id and id > 0 then nextAd = 0 end
+        W.channelID = id and id > 0 and id or nil
+        if not W.channelID and now >= nextJoin then
+            nextJoin = now + 30
+            local join = JoinTemporaryChannel or JoinChannelByName
+            if join then pcall(join, channel) end
+        end
+    end
+    for k, untilTime in pairs(declineCooldown) do
+        if now >= untilTime then declineCooldown[k] = nil end
+    end
+    if W.driver then
+        local zone = GetRealZoneText()
+        if zone and zone ~= "" and zone ~= W.driver.zone then W.stop()
+        elseif now >= nextAd then advertise() end
+    end
+    for k, d in pairs(offers) do
+        if now >= d.expires then offers[k], W.dirty = nil, true end
+    end
+    for i = #queue, 1, -1 do
+        local q = queue[i]
+        if not q.manual and now >= q.expires then remove(i, "D"); W.notice(q.name .. " timed out.") end
+    end
+    local ride = W.ride
+    if ride and now >= ride.expires then
+        W.cancel()
+        W.notice("Booking timed out. Check with the driver before rebooking.")
+    elseif ride and now >= nextPing and ride.status ~= "Request sent" then
+        nextPing = now + 20
+        send(ride.row.name, "H", ride.id)
+    end
+    W.refresh()
+end
+
+function W.connect()
+    active = true
+    tick()
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("CHAT_MSG_ADDON")
+frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "PLAYER_LOGIN" then
+        WyftDB = WyftDB or {price="1", history={}, completed=0, total=0}
+        realm = GetNormalizedRealmName() or GetRealmName():gsub("%s", "")
+        me, faction = key(UnitName("player")), UnitFactionGroup("player")
+        W.warlock = select(2, UnitClass("player")) == "WARLOCK"
+        C_ChatInfo.RegisterAddonMessagePrefix(prefix)
+        W.init()
+        C_Timer.NewTicker(1, tick)
+    elseif active then receive(...) end
+end)

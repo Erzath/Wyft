@@ -1,0 +1,19 @@
+name: Lua 5.1 checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Simulate riders and drivers
+        run: lua5.1 tests/wyft.lua
+      - name: Package addon
+        run: mkdir build && cp -r Wyft build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wyft
+          path: build/
