@@ -1,0 +1,71 @@
+name: Upload to CurseForge
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag (e.g. v0.2.1-alpha)
+        required: true
+        type: string
+      preview:
+        description: Validate only, without uploading
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the published addon ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta))?$ ]] || exit 1
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,body > release.json
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "Wyft-${TAG#v}.zip"
+      - name: Validate archive and prepare metadata
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, zipfile
+          from pathlib import Path
+          version = os.environ["TAG"][1:]
+          kind = version.partition("-")[2] or "release"
+          release = json.loads(Path("release.json").read_text())
+          if release["isDraft"] or release["isPrerelease"] != (kind != "release"):
+              raise SystemExit("Tag and published release status do not match")
+          with zipfile.ZipFile(f"Wyft-{version}.zip") as archive:
+              if archive.testzip() or not {"Wyft/LICENSE", "Wyft/SECURITY.md"} <= set(archive.namelist()):
+                  raise SystemExit("Invalid archive or missing notices")
+              toc = archive.read("Wyft/Wyft.toc").decode().splitlines()
+          if f"## Version: {version}" not in toc:
+              raise SystemExit("TOC version does not match tag")
+          interfaces = next(line.split(":",1)[1] for line in toc if line.startswith("## Interface:"))
+          versions = []
+          for item in interfaces.split(","):
+              code = item.strip()
+              if not re.fullmatch(r"160\d\d", code):
+                  raise SystemExit("Review new interface version before uploading")
+              versions.append(f"1.60.{int(code[-2:])}")
+          metadata = dict(displayName=f"Wyft {version}", releaseType=kind, gameVersionNames=versions,
+                          changelogType="markdown", changelog=release["body"] or f"Wyft {version}")
+          Path("metadata.json").write_text(json.dumps(metadata))
+          print(metadata["displayName"], kind, versions)
+          PY
+      - name: Submit to CurseForge for moderation
+        if: ${{ !inputs.preview }}
+        env:
+          PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$PROJECT" =~ ^[0-9]+$ && -n "$TOKEN" ]] || { echo "Configure CURSEFORGE_PROJECT_ID and CURSEFORGE_TOKEN first."; exit 1; }
+          curl --fail-with-body --silent --show-error \
+            -H "X-Api-Token: $TOKEN" \
+            -F 'metadata=<metadata.json;type=application/json' \
+            -F "file=@Wyft-${TAG#v}.zip;type=application/zip" \
+            "https://wow.curseforge.com/api/projects/$PROJECT/upload-file" > response.json
+          jq -e '.id' response.json
