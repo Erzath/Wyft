@@ -1,6 +1,6 @@
 # Wyft · CurseForge submission
 
-[Create the project](https://authors.curseforge.com/#/projects/create/choose-game) while signed in to the account that should own Wyft.
+Project **1917804** · [Author dashboard](https://authors.curseforge.com/#/projects/1917804/description) · [Public project](https://www.curseforge.com/projects/1917804)
 
 | Field | Value |
 | --- | --- |
