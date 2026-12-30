@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Wyft
 ## Notes: Crafting orders, summons, Mage food, water and portals, and Rogue lockpicking. Type /wyft.
-## Version: 0.5.0-alpha
+## Version: 0.5.1-alpha
 ## OptionalDeps: LibSharedMedia-3.0, NaowhUI_Media, NaowhForever
 ## X-Curse-Project-ID: 1917804
 ## X-License: GPL-3.0-only

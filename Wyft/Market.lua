@@ -67,10 +67,11 @@ function W.location(row)
     return W.description(row) .. "  /  " .. place
 end
 
-function W.search(query, limit, fastest, category, minSkill)
+function W.search(query, limit, fastest, category, minSkill, profession)
     local rows = {}
     for _, row in pairs(W.offers) do
         if (not category or category == row.service)
+           and (category ~= "craft" or not profession or row.spec:find(profession,1,true))
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
            and (W.location(row):lower():find(query:lower(), 1, true)

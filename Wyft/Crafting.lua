@@ -11,6 +11,68 @@ local skillLines = {
     [165]="l", [186]="m", [197]="t",
 }
 
+-- Forever chat links use trade:Player-<realm>-<id>:<spell>:<skill line>.
+-- Keep the payload only. Never pass received chat markup to SetItemRef.
+function W.tradeCode(payload, owner)
+    if type(payload) ~= "string" or #payload > 64 then return end
+    local guid,spell,line = payload:match("^trade:(Player%-%d+%-%x+):(%d+):(%d+)$")
+    if not guid or (owner and owner ~= guid) or #spell > 8 or tonumber(spell)==0 then return end
+    return skillLines[tonumber(line)]
+end
+
+function W.openTrade(row,code)
+    local payload = row.links and row.links[code]
+    if not payload or not SetItemRef or W.tradeCode(payload) ~= code then return false end
+    local link = "|cffffd000|H" .. payload .. "|h[" .. W.professions[code] .. "]|h|r"
+    local ok = pcall(SetItemRef,payload,link,"LeftButton",DEFAULT_CHAT_FRAME)
+    return ok
+end
+
+local function ownBook(api)
+    return api and not (api.IsTradeSkillLinked and api.IsTradeSkillLinked())
+        and not (api.IsTradeSkillGuild and api.IsTradeSkillGuild())
+        and not (api.IsTradeSkillNPC and api.IsTradeSkillNPC())
+        and (not api.IsTradeSkillReady or api.IsTradeSkillReady())
+end
+
+local function currentLink()
+    local api = C_TradeSkillUI
+    if not ownBook(api) or not api.GetTradeSkillListLink then return end
+    local link = api.GetTradeSkillListLink()
+    local payload = link and link:match("|H(trade:[^|]+)|h")
+    local guid = UnitGUID("player")
+    local code = guid and W.tradeCode(payload,guid)
+    if code then return code,payload end
+end
+
+function W.captureLink()
+    if not WyftDB or not WyftDB.books then return end
+    local ok,code,payload = pcall(currentLink)
+    if not ok or not code then return end
+    local book = WyftDB.books[code] or {recipes={},listed=false}
+    if book.link ~= payload then
+        book.link = payload
+        WyftDB.books[code] = book
+        W.dirty = true
+    end
+    return code
+end
+
+function W.hasBook(book)
+    return book and (book.link or next(book.recipes)) ~= nil
+end
+
+function W.tradePackets(spec)
+    local links = {}
+    for code in spec:gmatch(".") do
+        local book = WyftDB.books[code]
+        if book and book.link and W.tradeCode(book.link,UnitGUID("player")) == code then
+            links[#links+1] = book.link
+        end
+    end
+    return links
+end
+
 function W.validProfessions(spec)
     if #spec == 0 or #spec > #W.professionOrder then return false end
     local seen = {}
@@ -31,7 +93,7 @@ function W.publishedBooks()
     local spec = ""
     for code in W.professionOrder:gmatch(".") do
         local book = WyftDB.books[code]
-        if book and book.listed and next(book.recipes) then spec = spec .. code end
+        if W.hasBook(book) and book.listed then spec = spec .. code end
     end
     return spec
 end
@@ -51,9 +113,7 @@ end
 
 local function readProfession()
     local api = C_TradeSkillUI
-    if not api or (api.IsTradeSkillLinked and api.IsTradeSkillLinked())
-        or (api.IsTradeSkillGuild and api.IsTradeSkillGuild())
-        or (api.IsTradeSkillNPC and api.IsTradeSkillNPC()) then return end
+    if not ownBook(api) then return end
     local info = api.GetBaseProfessionInfo()
     local code = info and skillLines[info.professionID]
     if not code then return end
@@ -70,10 +130,15 @@ end
 
 function W.importProfession()
     if W.driver then return nil,"Close your listing before importing recipes." end
+    local linked = W.captureLink()
     local ok, code, recipes, count = pcall(readProfession)
+    if linked and (not ok or not code) then
+        WyftDB.books[linked].listed = true
+        return linked,"Saved " .. W.professions[linked] .. " profession link."
+    end
     if not ok or not code then return nil,"Open your own profession window first, or add a recipe manually." end
     local old = WyftDB.books[code]
-    WyftDB.books[code] = {recipes=recipes, listed=not old or old.listed}
+    WyftDB.books[code] = {recipes=recipes, listed=true, link=old and old.link}
     return code, "Imported " .. count .. " learned recipes for " .. W.professions[code] .. "."
 end
 

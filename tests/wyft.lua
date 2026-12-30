@@ -58,7 +58,10 @@ local function client(name, class, saved, fonts, profile)
         JoinTemporaryChannel=function(channel) w.joined=channel end,
         InviteUnit=function(target) w.invited=target end, date=os.date,
         ChatFrame_SendTell=function(target) w.tell=target end,
+        UnitGUID=function() return "Player-1234-ABCD1234" end,
+        SetItemRef=function(payload,text,mouse) w.opened={payload,text,mouse} end,
         C_TradeSkillUI={
+            GetTradeSkillListLink=function() return w.tradeLink end,
             IsTradeSkillLinked=function() return w.linked end,
             GetBaseProfessionInfo=function() return {professionID=171} end,
             GetAllRecipeIDs=function() return {1,2,3,4,5} end,
@@ -523,4 +526,39 @@ smith.click("Close listing")
 deliver()
 buyer.click("Request")
 assert(not buyer.ride and #smith.queue==0)
-print("PASS: services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")
+-- A provider can list a native profession without importing or typing recipes.
+local tailor = client("Stitch","WARRIOR")
+local patron = client("Client","HUNTER")
+local link = "trade:Player-1234-ABCD1234:12180:197"
+tailor.tradeLink = "|cffffd000|H"..link.."|h[Tailoring]|h|r"
+tailor.linked = true
+tailor.event(nil,"TRADE_SKILL_SHOW")
+assert(not next(tailor.db.books))
+tailor.linked = false
+tailor.event(nil,"TRADE_SKILL_LIST_UPDATE")
+assert(tailor.db.books.t.link==link and tailor.publishedBooks()=="")
+tailor.click("Crafting")
+tailor.click("List professions")
+tailor.click("Tailoring - Link")
+tailor.click("Post Crafting")
+deliver()
+assert(tailor.driver.spec=="t")
+patron.click("Crafting")
+patron.click("All professions")
+patron.click("Alchemy")
+assert(not pcall(patron.click,"View"))
+patron.click("Alchemy")
+patron.click("Tailoring")
+local listing = patron.search("",100,false,"craft",nil,"t")[1]
+assert(listing.links.t == link)
+local function fakeLink(payload,guid)
+    patron.event(nil,"CHAT_MSG_ADDON","WYFT1","P|"..listing.token.."|"..payload,"CHANNEL","Stitch",nil,nil,4,nil,nil,nil,nil,guid)
+end
+fakeLink("item:123")
+fakeLink(link:gsub("12180","900"),"Player-1234-00000000")
+fakeLink(link:gsub(":197$",":333"))
+assert(listing.links.t==link and not listing.links.e)
+patron.click("View")
+assert(patron.opened[1]==link and patron.opened[3]=="LeftButton" and not patron.ride)
+assert(#tailor.queue==0 and not patron.window:IsShown())
+print("PASS: profession links, filters, services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")

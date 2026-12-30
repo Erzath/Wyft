@@ -11,6 +11,7 @@ local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
 local offerButtons, offerLabel = {}, nil
 local library, booksButton
+local profession, professionMenu, professionFilter, professionLabel, listCraft, craftSetup
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -594,13 +595,13 @@ local function makeLibrary()
             local saved = WyftDB.books[id]
             b:SetShown(not remote or seller.spec:find(id,1,true) ~= nil)
             b:SetEnabled(id ~= code)
-            style.caption(b,W.professions[id] .. (not remote and saved and saved.listed and next(saved.recipes) and " +" or ""))
+            style.caption(b,W.professions[id] .. (not remote and W.hasBook(saved) and saved.listed and " +" or ""))
         end
         scan:SetShown(not remote)
         add:SetShown(not remote)
         publish:SetShown(not remote)
-        publish:SetEnabled(book ~= nil and next(book.recipes) ~= nil)
-        style.caption(publish,book and book.listed and next(book.recipes) and "Unlist profession" or "List profession")
+        publish:SetEnabled(not not W.hasBook(book))
+        style.caption(publish,W.hasBook(book) and book.listed and "Unlist profession" or "List profession")
         whisper:SetShown(remote)
         local listed = W.publishedBooks()
         summaryText:SetText(remote and ("Meet: " .. seller.zone .. " " .. seller.spot)
@@ -634,7 +635,89 @@ local function makeLibrary()
     return f
 end
 
+local function viewProfession(item,code)
+    local current = false
+    for _,offer in pairs(W.offers) do
+        if offer == item and item.expires > GetTime() then current=true; break end
+    end
+    if not current then return W.notice("This crafter's listing changed. Choose again.") end
+    GameTooltip:Hide()
+    if W.openTrade(item,code) then
+        win:Hide()
+    else
+        library:open(item,code)
+    end
+end
+
+local function makeProfessionMenu()
+    local menu = CreateFrame("Frame",nil,win)
+    menu:SetPoint("TOPLEFT",16,-204)
+    menu:SetSize(658,205)
+    menu:SetFrameLevel(win:GetFrameLevel()+15)
+    menu:EnableMouse(true)
+    fill(menu,0.045,0.065,0.08,1)
+    menu:Hide()
+    local title = label(menu,14,14,520,"GameFontNormalLarge")
+    local choices, seller = {}
+    local function selectCode(code)
+        menu:Hide()
+        if seller then viewProfession(seller,code)
+        else profession=code; reset() end
+    end
+    local all = button(menu,14,164,204,"Show all professions",function() selectCode(nil) end)
+    button(menu,537,7,105,"Close",function() menu:Hide() end)
+    for i=1,#W.professionOrder do
+        local code = W.professionOrder:sub(i,i)
+        choices[code] = button(menu,14+((i-1)%3)*211,48+math.floor((i-1)/3)*36,205,
+            W.professions[code],function() selectCode(code) end)
+    end
+    function menu:open(item)
+        locationMenu:Hide()
+        seller = item
+        title:SetText(item and ("View " .. item.name .. "'s profession") or "Filter crafters by profession")
+        all:SetShown(not item)
+        for code,b in pairs(choices) do b:SetShown(not item or item.spec:find(code,1,true) ~= nil) end
+        self:Show()
+    end
+    return menu
+end
+
+local function makeCraftSetup()
+    local f = CreateFrame("Frame",nil,win)
+    f:SetSize(640,328)
+    f:SetPoint("TOPLEFT",25,-212)
+    local title = label(f,14,22,614,"GameFontNormalLarge")
+    local instructions = label(f,14,55,614)
+    local help = label(f,14,249,614,"GameFontHighlightSmall")
+    local legend = label(f,14,274,614,"GameFontHighlightSmall")
+    local choices = {}
+    for i=1,#W.professionOrder do
+        local code = W.professionOrder:sub(i,i)
+        choices[code] = button(f,14+((i-1)%3)*206,94+math.floor((i-1)/3)*47,200,"",function()
+            local book = WyftDB.books[code]
+            if not W.hasBook(book) or W.driver or W.ride or #W.queue > 0 then return end
+            book.listed = not book.listed
+            reset()
+        end)
+    end
+    function f:update()
+        ink(title,"Select professions to list")
+        ink(instructions,"Open your profession window once to make its trade link available here.")
+        ink(help,"Select one or more professions, set your fee above, then click Post Crafting.",true)
+        ink(legend,"Link = native WoW profession. Recipes = Wyft catalog only. Use My recipes to manage orders.",true)
+        for code,b in pairs(choices) do
+            local book = WyftDB.books[code]
+            local available = W.hasBook(book)
+            b:SetEnabled(not not available)
+            local state = available and (book.link and "Link" or "Recipes") or "Open first"
+            style.caption(b,(available and book.listed and "[x] " or "") .. W.professions[code] .. " - " .. state)
+        end
+    end
+    return f
+end
+
 local function show(tab)
+    professionMenu:Hide()
     library:Hide()
     locationMenu:Hide()
     picker:Hide()
@@ -673,7 +756,12 @@ local function action(row, n)
     end
     if not item then return end
     if panel == "Ride" then
-        if item.service == "craft" then library:open(item) else W.book(item) end
+        if item.service == "craft" then
+            local code = filter == "craft" and profession or nil
+            if n == 2 then library:open(item,code)
+            elseif code or #item.spec == 1 then viewProfession(item,code or item.spec)
+            else professionMenu:open(item) end
+        else W.book(item) end
     elseif panel == "Drive" then
         if n == 1 then W.invite(item) else W.resolve(item, n == 2) end
     end
@@ -690,16 +778,17 @@ local function makeRow()
     r.invite = button(r, 486, 8, 62, "Invite", function() action(r, 1) end)
     r.done = button(r, 548, 8, 60, "Done", function() action(r, 2) end)
     r.drop = button(r, 608, 8, 38, "X", function() action(r, 3) end)
-    r.book = button(r, 548, 8, 98, "Book", function() action(r, 1) end)
+    r.book = button(r, 548, 8, 98, "Book", function() action(r, 2) end)
+    r.view = button(r, 461, 8, 74, "View", function() action(r, 1) end)
     local function remember() r.pressed = r.item end
-    for _, b in ipairs({r.invite, r.done, r.drop, r.book}) do
+    for _, b in ipairs({r.invite, r.done, r.drop, r.book, r.view}) do
         b:SetScript("OnMouseDown", remember)
     end
     r:EnableMouse(true)
     r:SetScript("OnMouseDown",remember)
     r:SetScript("OnMouseUp",function(_,mouse)
         if mouse == "LeftButton" and panel == "Ride" and r.item and r.item.service == "craft"
-            and r:IsMouseOver() and r.book:IsEnabled() then action(r,1) end
+            and r:IsMouseOver() then action(r,1) end
         r.pressed = nil
     end)
     r:SetScript("OnEnter", function()
@@ -708,7 +797,7 @@ local function makeRow()
         GameTooltip:SetText(r.item.name)
         GameTooltip:AddLine(r.place, 1, 1, 1, true)
         if panel == "Ride" then
-            if r.item.service == "craft" then GameTooltip:AddLine("Click to browse recipes. Fee excludes materials.") end
+            if r.item.service == "craft" then GameTooltip:AddLine("Click to view this crafter's profession. Fee excludes materials.") end
             GameTooltip:AddLine(options.fastest and "Queue first, then price. Ties shuffled." or "Price first, then queue. Ties shuffled.")
         end
         GameTooltip:Show()
@@ -744,6 +833,7 @@ layoutRow = function(r, i)
     move(r.done, 538, 8)
     move(r.drop, 598, 8)
     move(r.book, 538, 8)
+    move(r.view, 461, 8)
 end
 
 local function drawRow(r, item, index)
@@ -755,6 +845,7 @@ local function drawRow(r, item, index)
     r.done:SetShown(drive)
     r.drop:SetShown(drive)
     r.book:SetShown(panel == "Ride")
+    r.view:SetShown(panel == "Ride" and item.service == "craft")
     local title, sub, fare
     if drive then
         r.place = W.location(item.row)
@@ -769,7 +860,11 @@ local function drawRow(r, item, index)
         r.place = W.location(item)
         title = r.place
         sub = item.name .. "   /   " .. (item.waiting == 0 and "No queue" or item.waiting .. " waiting")
-        if item.service == "craft" then sub = sub .. "   /   Fee per craft" end
+        if item.service == "craft" then
+            local selected = filter == "craft" and profession
+            title = item.name .. "   /   " .. (W.professions[selected] or W.professionNames(item.spec))
+            sub = item.zone .. (item.spot ~= "" and " - " .. item.spot or "") .. "   /   " .. item.waiting .. " waiting"
+        end
         fare = item.fare
         style.caption(r.book,item.service == "craft" and "Recipes" or "Book")
         r.book:SetEnabled(not W.ride and not W.driver and #W.queue == 0)
@@ -825,8 +920,8 @@ local function refreshOffer(d, ride)
         summary:SetText("Choose a service above to create a listing.")
         detail:SetText("Any class can list crafting professions. Class services are shown when available.")
     elseif crafting and published == "" then
-        summary:SetText("Open My recipes to add your professions.")
-        detail:SetText("Import learned recipes from an open profession window or add recipes manually.")
+        summary:SetText("Select a profession below to enable Post Crafting.")
+        detail:SetText("Open your own profession to capture its link, or use My recipes for a manual catalog.")
     else
         local draft = {service=offering, spec=published or spec:GetText(), zone=meetingZone or GetRealZoneText() or "", spot=landmark}
         local fare = W.price(price:GetText())
@@ -851,6 +946,16 @@ function W.refresh(paging)
     W.dirty = false
     if library:IsShown() then library:update(); return end
     local ride, d = W.ride, W.driver
+    local browsingCrafts = panel == "Ride" and filter == "craft"
+    professionFilter:SetShown(browsingCrafts)
+    professionLabel:SetShown(browsingCrafts)
+    style.caption(professionFilter,W.professions[profession] or "All professions")
+    listCraft:SetShown(browsingCrafts and not ride)
+    style.caption(listCraft,d and "Manage listing" or "List professions")
+    search.hint:SetText(browsingCrafts and "Crafter or location" or "Search or pick location")
+    local settingUp = panel == "Drive" and offering == "craft" and not d and not ride and #W.queue == 0
+    craftSetup:SetShown(settingUp)
+    if settingUp then craftSetup:update() end
     for id,b in pairs(categories) do
         b:SetShown(panel == "Ride")
         b:SetEnabled(id ~= (filter or "all"))
@@ -874,14 +979,15 @@ function W.refresh(paging)
         local limit = cap == "" and math.huge or W.price(cap)
         local minimum = filter == "lock" and skill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
-        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, filter, tonumber(minimum)) end
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, filter, tonumber(minimum), profession) end
         local message = #results .. " matches   /   Exact ties shuffled"
         if not validSkill then message = "Enter the skill required for your lock."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
-        detail:SetText(ride and W.location(ride.row) or filter == "craft" and
-            "Search by profession or crafter. Click Recipes to search their book and request a craft."
+        detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
+            ("Your active listing: " .. W.location(d)) or filter == "craft" and
+            "Click a character to view their profession. Recipes opens Wyft orders and whispers."
             or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
@@ -891,7 +997,7 @@ function W.refresh(paging)
         summary:SetText("Provider: " .. WyftDB.completed .. " completed   /   " .. W.money(WyftDB.total) .. " quoted")
         detail:SetText("Last 100 completions on this character. Prices are not verified payments.")
     end
-    empty:SetShown(#results == 0)
+    empty:SetShown(#results == 0 and not settingUp)
     if #results == 0 then
         local heading, hint = "No notices posted", "New services appear here as players post them."
         if panel == "History" then
@@ -902,6 +1008,9 @@ function W.refresh(paging)
                 (offering == "craft" and W.publishedBooks() == "" and "Choose My recipes to build your crafting catalog."
                 or offering and "Review your details and click Post " .. W.services[offering].name .. "."
                 or "Choose your service at the top of the board.")
+        elseif browsingCrafts then
+            heading = "No matching crafters"
+            hint = d and "Your own listing is managed under Offer." or "Choose another profession or click List professions above."
         elseif filter or search:GetText() ~= "" or maximum:GetText() ~= "" then
             heading, hint = "No matching notices", "Try another service, location or price."
         end
@@ -919,10 +1028,12 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.0 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.1 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
+    professionMenu:Hide()
+    locationMenu:Hide()
     filter = id
     skill:ClearFocus()
     reset()
@@ -930,6 +1041,7 @@ end
 
 local function chooseOffer(id)
     if not W.canOffer(id) or W.driver or #W.queue > 0 or W.ride then return end
+    if id == "craft" then W.captureLink() end
     offering = id
     spec:ClearFocus()
     spec.hint:SetText(W.services[id].hint or "")
@@ -1065,9 +1177,16 @@ local function makeControls()
             offerX = offerX + 103
         end
     end
-    local function openLocation() locationMenu:open() end
+    local function openLocation() professionMenu:Hide(); locationMenu:open() end
     search = input(22, 134, "Search or pick location", 160, "", reset)
     local browseLocation = button(win,158,135,55,"Pick",openLocation)
+    professionLabel = label(win,218,119,108,"GameFontNormalSmall")
+    professionLabel:SetText("Profession")
+    professionFilter = button(win,216,135,112,"All professions",function() professionMenu:open() end)
+    listCraft = button(win,518,162,152,"List professions",function()
+        show("Drive")
+        chooseOffer("craft")
+    end)
     skill = input(220, 100, "Min. skill", 3, "", reset)
     maximum = input(332, 134, "Max gold (optional)", 8, "", reset)
     order = button(win, 482, 135, 188, "Lowest price first", function(self)
@@ -1117,6 +1236,8 @@ function W.init()
     picker = makePicker()
     locationMenu = makeLocationMenu()
     library = makeLibrary()
+    professionMenu = makeProfessionMenu()
+    craftSetup = makeCraftSetup()
     makeGrip()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")

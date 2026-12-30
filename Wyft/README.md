@@ -1,4 +1,4 @@
-# Wyft 0.5.0 alpha
+# Wyft 0.5.1 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -83,8 +83,20 @@ services. Wyft remembers each service's price separately.
 
 ## Crafting orders
 
-**Crafters:** Open your own in-game profession window and type `/wyft scan`.
-Repeat for each profession. In `/wyft craft` → **My recipes**, review your
+**List a profession:** Open your own in-game profession window once so Wyft
+can save its trade link. Repeat for each profession. Go to **Browse → Crafting
+→ List professions** or `/wyft craft`. Select the professions marked **Link**
+that you want to offer, choose a meeting point and fee, and click **Post
+Crafting**. Newly captured links start unchecked. Use **Manage listing** to
+see your own active listing; Browse shows other characters.
+
+**Find a crafter:** In **Browse → Crafting**, click **All professions** and
+choose a profession. Click a character or **View** to open the same profession
+window as a trade chat link. With multiple professions and no filter, choose
+one when prompted. Both players need 0.5.1+ for native links. For listings
+without a native link, Wyft opens its own recipe catalog instead.
+
+**Optional order catalog:** In `/wyft craft` → **My recipes**, review your
 books. **Import open book** does the same thing as `/wyft scan`: it replaces
 that profession's saved recipes with learned names, including replacing any
 manual entries. Reimport when you learn new recipes. If the game doesn't
@@ -94,15 +106,15 @@ book. Saved books are per character. Only books marked **+** are included when
 you click **Back**, set your meeting point and fee, and click **Post Crafting**.
 One fee applies to all your published recipes. Close the listing to make changes.
 
-**Buyers:** Choose **Browse → Crafting**, search by profession or character,
-and click the crafter or **Recipes**. Select a profession, type part of a
+**Request a recipe:** Click **Recipes** next to the crafter. Select a profession, type part of a
 recipe name and click **Search**. Use **Whisper** to confirm materials and
 details. **Request** sends the selected recipe to that crafter's queue for
 one craft. The crafter clicks **Ready**, then **Done** after the actual trade.
 The buyer supplies materials. Wyft does not hold items or gold, verify recipe
 ownership, or perform the trade. Requests are direct, not public or offline orders.
 
-Only profession names appear in the public listing. Searches and results travel
+Selected professions share their native links when available. Removing a recipe
+from Wyft does not hide it in the game's profession window. Catalog searches and results travel
 by addon whisper, three names per page. Search terms go to the selected crafter.
 Recipe names use the crafter's client language; names over 70 bytes are skipped.
 

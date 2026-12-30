@@ -16,9 +16,10 @@ free services, and manage a first-come, first-served queue.
 | Rogue | Lockpicking | One lock; filter by minimum skill |
 | Any | Crafting | One craft; buyer supplies materials |
 
-**Crafting:** Open your profession and type `/wyft scan`, then `/wyft craft`
-to review and post your recipe books. Buyers can open **Browse → Crafting**,
-click a crafter and request a specific recipe. Both players need Wyft 0.5+.
+**Crafting:** Open your profession once, then use **Browse → Crafting → List
+professions** to select and post it. Buyers can filter by profession and click
+a character to open their WoW trade link. Both players need Wyft 0.5.1+ for
+native links. Use `/wyft scan` for optional recipe-specific orders.
 [How crafting orders work](Wyft/README.md#crafting-orders).
 
 **Alpha:** the simulated clients pass local tests. In-game discovery, invitations

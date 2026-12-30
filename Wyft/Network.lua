@@ -44,6 +44,13 @@ local function advertise()
         ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
     else
         ok = send(nil, "S", faction, d.token, d.fare, #queue, d.zone, d.spot, d.service, d.spec)
+        if ok and d.service == "craft" then
+            -- Separate packets keep 0.5.0 clients compatible with the listing.
+            local links = W.tradePackets(d.spec)
+            for i=1,#links,3 do
+                send(nil,"P",d.token,unpack(links,i,math.min(i+2,#links)))
+            end
+        end
     end
     nextAd = GetTime() + (ok and 20 or 8)
     if W.adFailed ~= (not ok) then
@@ -227,7 +234,7 @@ function W.askRecipes(row, code, page, query)
 end
 
 local declineCooldown, lookupCooldown = {}, {}
-local function receive(p, text, route, sender, _, language, localID)
+local function receive(p, text, route, sender, _, language, localID, _, _, _, _, senderGUID)
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
     local from, now = key(sender), GetTime()
@@ -235,6 +242,18 @@ local function receive(p, text, route, sender, _, language, localID)
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
         local old = offers[from]
+        if kind == "P" then
+            if not old or old.service ~= "craft" or old.token ~= id or zone or not a then return end
+            local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
+            for _,payload in ipairs({a,b,c}) do
+                local code = W.tradeCode(payload,owner)
+                if code and old.spec:find(code,1,true) then
+                    old.links = old.links or {}
+                    if old.links[code] ~= payload then old.links[code],W.dirty = payload,true end
+                end
+            end
+            return
+        end
         if kind == "X" and old and old.token == id then
             offers[from], W.dirty = nil, true
             return
@@ -253,7 +272,8 @@ local function receive(p, text, route, sender, _, language, localID)
                 return
             end
             offers[from] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
-                            zone=zone, spot=spot, expires=now+65, service=service, spec=spec}
+                            zone=zone, spot=spot, expires=now+65, service=service, spec=spec,
+                            links=old and old.token == a and old.spec == spec and old.links or nil}
             W.dirty = true
         end
         return
@@ -366,6 +386,9 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
+frame:RegisterEvent("TRADE_SKILL_SHOW")
+frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+frame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         WyftDB = WyftDB or {history={}, completed=0, total=0}
@@ -380,5 +403,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
         C_ChatInfo.RegisterAddonMessagePrefix(prefix)
         W.init()
         C_Timer.NewTicker(1, tick)
-    elseif active then receive(...) end
+    elseif event == "CHAT_MSG_ADDON" then
+        if active then receive(...) end
+    else
+        W.captureLink()
+    end
 end)
