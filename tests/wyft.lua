@@ -28,8 +28,15 @@ function widget:IsShown() return self.visible and (not self.parent or self.paren
 function widget:SetEnabled(v) self.disabled = not v end
 widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
 widget.SetTexture, widget.SetHighlightTexture = noop, noop
+widget.SetBackdrop, widget.SetShadowOffset = noop, noop
+function widget:GetFrameLevel() return 1 end
+function widget:SetScale(v) self.scale = v end
+function widget:GetScale() return self.scale end
+function widget:GetCenter() return 980,530 end
+function widget:StartMoving() self.dragging = true end
+function widget:StopMovingOrSizing() self.dragging = false end
 
-local function client(name, class)
+local function client(name, class, saved)
     local w, objects = {}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
@@ -41,6 +48,8 @@ local function client(name, class)
         InviteUnit=function(target) w.invited=target end, date=os.date,
         C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
         SlashCmdList={}, tinsert=table.insert, UISpecialFrames={},
+        WyftDB=saved,
+        UIParent={GetWidth=function() return 1920 end,GetHeight=function() return 1080 end,IsShown=function() return true end},
         Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
             GetWidth=function() return 140 end, GetHeight=function() return 140 end,
             GetCenter=function() return 300,200 end, GetEffectiveScale=function() return 0.5 end},
@@ -277,4 +286,35 @@ for _,suffix in ipairs({"unknown|10","food|0","lock|-1","portal|","water|20|extr
     ad("S|Alliance|4-1|100|1|Tanaris||"..suffix)
 end
 assert(not a.offers["outside-realm"])
-print("PASS: all six services, filters, pricing, ranking, booking, heartbeat, queue, history and message validation")
+-- An existing character can customize the board without losing service data.
+local ledger = {history={}, prices={food="1.25"}, total=125, completed=1}
+local custom = client("Custom","MAGE",ledger)
+custom.window.scripts.OnDragStart()
+custom.window.scripts.OnDragStop()
+assert(ledger.display.x==20 and ledger.display.y==-10)
+custom.click("Options")
+assert(not pcall(custom.click,"Book"))
+custom.click("Classic")
+custom.click("Compact (8)")
+custom.click("Icons shown")
+custom.click("Movable")
+custom.click("Button shown")
+custom.click("Lowest price first")
+custom.click("+")
+assert(ledger.display.classic and ledger.display.noIcons and ledger.display.fastest and ledger.display.roomy)
+assert(not custom.button:IsShown() and custom.window:GetScale()==1.05)
+local loaded = client("Custom","MAGE",ledger)
+loaded.window.scripts.OnDragStart()
+assert(not loaded.window.dragging and not loaded.button:IsShown() and loaded.window:GetScale()==1.05)
+for i=1,7 do
+    loaded.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|1-"..i.."|"..i.."|0|Zone|","CHANNEL","Warlock"..i,nil,nil,4)
+end
+loaded.refresh()
+loaded.click(">")
+loaded.click("Book")
+assert(loaded.ride.row.fare==7)
+loaded.open("config")
+loaded.click("Restore defaults")
+assert(loaded.window:GetScale()==1 and loaded.button:IsShown() and not ledger.display.locked)
+assert(loaded.ride and ledger.prices.food=="1.25" and ledger.total==125 and ledger.completed==1)
+print("PASS: six services, booking, queue, history, message validation, minimap, board settings, paging and persistence")

@@ -1,4 +1,4 @@
-# Wyft 0.2.2 alpha
+# Wyft 0.3.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -16,6 +16,22 @@ Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
 Enable Wyft on the character screen. Left-click the teal **W** near the
 lower left of your minimap to browse or close Wyft. Right-click to offer a
 service. Drag the icon around the rim to move it. Placement is per character.
+
+## Customize your board
+
+Open **Options** or type `/wyft config` (`/wyft options` also works).
+Changes apply immediately and are saved per character.
+
+- **Town board** uses parchment and a wooden frame. **Classic** uses the game's
+  dark dialog frame and gold text.
+- Adjust the window from 75% to 120%, limited by your screen size. Drag the
+  frame wherever you like, then choose **Movable** to lock it in place.
+- Switch between eight compact rows and six taller rows, toggle service icons
+  and choose whether to sort by price or queue length first.
+- Show, hide or reset the minimap button. **Center window** returns the board
+  to the middle of the screen.
+- **Restore defaults** resets display and sorting preferences, including both
+  positions. It preserves prices, history and current bookings.
 
 ## Browse and offer services
 
