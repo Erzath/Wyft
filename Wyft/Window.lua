@@ -635,17 +635,20 @@ local function makeLibrary()
     return f
 end
 
-local function viewProfession(item,code)
+function W.showProfession(item,code)
+    W.cancelTradeLink()
     local current = false
     for _,offer in pairs(W.offers) do
         if offer == item and item.expires > GetTime() then current=true; break end
     end
     if not current then return W.notice("This crafter's listing changed. Choose again.") end
     GameTooltip:Hide()
-    if W.openTrade(item,code) then
+    if not item.links or not item.links[code] then
+        W.requestTradeLink(item,code)
+    elseif W.openTrade(item,code) then
         win:Hide()
     else
-        library:open(item,code)
+        W.notice("Click the profession link in chat to open it.")
     end
 end
 
@@ -661,7 +664,7 @@ local function makeProfessionMenu()
     local choices, seller = {}
     local function selectCode(code)
         menu:Hide()
-        if seller then viewProfession(seller,code)
+        if seller then W.showProfession(seller,code)
         else profession=code; reset() end
     end
     local all = button(menu,14,164,204,"Show all professions",function() selectCode(nil) end)
@@ -704,7 +707,7 @@ local function makeCraftSetup()
         ink(title,"Select professions to list")
         ink(instructions,"Open your profession window once to make its trade link available here.")
         ink(help,"Select one or more professions, set your fee above, then click Post Crafting.",true)
-        ink(legend,"Link = native WoW profession. Recipes = Wyft catalog only. Use My recipes to manage orders.",true)
+        ink(legend,"Recipes only? Type /wyft link then insert your own profession link and press Enter.",true)
         for code,b in pairs(choices) do
             local book = WyftDB.books[code]
             local available = W.hasBook(book)
@@ -717,6 +720,7 @@ local function makeCraftSetup()
 end
 
 local function show(tab)
+    W.cancelTradeLink()
     professionMenu:Hide()
     library:Hide()
     locationMenu:Hide()
@@ -758,8 +762,9 @@ local function action(row, n)
     if panel == "Ride" then
         if item.service == "craft" then
             local code = filter == "craft" and profession or nil
+            W.cancelTradeLink()
             if n == 2 then library:open(item,code)
-            elseif code or #item.spec == 1 then viewProfession(item,code or item.spec)
+            elseif code or #item.spec == 1 then W.showProfession(item,code or item.spec)
             else professionMenu:open(item) end
         else W.book(item) end
     elseif panel == "Drive" then
@@ -1028,7 +1033,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.1 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.2 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
@@ -1132,7 +1137,7 @@ local function makeWindow()
         if moving then rememberWindow(); moving = nil end
     end
     win:SetScript("OnDragStop", stop)
-    win:SetScript("OnHide", stop)
+    win:SetScript("OnHide", function() stop(); W.cancelTradeLink() end)
     win:Hide()
     tinsert(UISpecialFrames, "WyftWindow")
     style.background(win)
@@ -1245,6 +1250,11 @@ function W.init()
         if cmd == "minimap" then
             if launcher then launcher(arg == "" and "show" or arg:lower()); reset() end
         elseif cmd == "config" or cmd == "options" then show("Settings")
+        elseif cmd == "link" then
+            local code = W.captureLink(arg ~= "" and arg or nil)
+            if code then W.notice("Saved your " .. W.professions[code] .. " trade link.")
+            else W.notice("Open your own profession and type /wyft link followed by its chat link.") end
+            W.refresh()
         elseif cmd == "scan" then
             local _,message = W.importProfession()
             W.notice(message)

@@ -16,14 +16,17 @@ local skillLines = {
 function W.tradeCode(payload, owner)
     if type(payload) ~= "string" or #payload > 64 then return end
     local guid,spell,line = payload:match("^trade:(Player%-%d+%-%x+):(%d+):(%d+)$")
-    if not guid or (owner and owner ~= guid) or #spell > 8 or tonumber(spell)==0 then return end
+    if not guid or (owner and owner:lower() ~= guid:lower()) or #spell > 8 or tonumber(spell)==0 then return end
     return skillLines[tonumber(line)]
 end
 
 function W.openTrade(row,code)
     local payload = row.links and row.links[code]
-    if not payload or not SetItemRef or W.tradeCode(payload) ~= code then return false end
+    if not payload or W.tradeCode(payload) ~= code then return false end
     local link = "|cffffd000|H" .. payload .. "|h[" .. W.professions[code] .. "]|h|r"
+    -- Also give the user a normal chat hyperlink if the game needs another click.
+    print("|cff51e1c1Wyft:|r " .. row.name .. " " .. link)
+    if not SetItemRef then return false end
     local ok = pcall(SetItemRef,payload,link,"LeftButton",DEFAULT_CHAT_FRAME)
     return ok
 end
@@ -31,6 +34,8 @@ end
 local function ownBook(api)
     return api and not (api.IsTradeSkillLinked and api.IsTradeSkillLinked())
         and not (api.IsTradeSkillGuild and api.IsTradeSkillGuild())
+        and not (api.IsTradeSkillGuildMember and api.IsTradeSkillGuildMember())
+        and not (api.IsNPCCrafting and api.IsNPCCrafting())
         and not (api.IsTradeSkillNPC and api.IsTradeSkillNPC())
         and (not api.IsTradeSkillReady or api.IsTradeSkillReady())
 end
@@ -38,22 +43,30 @@ end
 local function currentLink()
     local api = C_TradeSkillUI
     if not ownBook(api) or not api.GetTradeSkillListLink then return end
-    local link = api.GetTradeSkillListLink()
-    local payload = link and link:match("|H(trade:[^|]+)|h")
-    local guid = UnitGUID("player")
-    local code = guid and W.tradeCode(payload,guid)
-    if code then return code,payload end
+    if api.CanTradeSkillListLink and not api.CanTradeSkillListLink() then return end
+    return api.GetTradeSkillListLink()
 end
 
-function W.captureLink()
+function W.captureLink(link)
     if not WyftDB or not WyftDB.books then return end
-    local ok,code,payload = pcall(currentLink)
-    if not ok or not code then return end
+    if not link then
+        local ok,value = pcall(currentLink)
+        if not ok then return end
+        link = value
+    end
+    if type(link) ~= "string" then return end
+    local payload = link:match("|H(trade:[^|]+)|h") or link
+    local guid = UnitGUID("player")
+    local code = guid and W.tradeCode(payload,guid)
+    if not code then return end
     local book = WyftDB.books[code] or {recipes={},listed=false}
     if book.link ~= payload then
         book.link = payload
         WyftDB.books[code] = book
         W.dirty = true
+        if W.driver and W.driver.service == "craft" and W.driver.spec:find(code,1,true) then
+            W.sendTradeLink(code)
+        end
     end
     return code
 end

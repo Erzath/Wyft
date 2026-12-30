@@ -35,6 +35,11 @@ local function send(target, ...)
     return ok and (result == nil or result == true or result == (codes and codes.Success or 0))
 end
 
+function W.sendTradeLink(code)
+    local link = W.tradePackets(code)[1]
+    if link and W.driver then send(nil,"P",W.driver.token,link) end
+end
+
 local function advertise()
     local d = W.driver
     if not d or not W.channelID then return end
@@ -66,6 +71,7 @@ function W.start(spot, price, service, spec, meetingZone)
     end
     spec = spec or ""
     if service == "craft" then
+        W.captureLink()
         spec = W.publishedBooks()
         if spec == "" then return W.notice("Add recipes and list a profession first.") end
     end
@@ -233,6 +239,20 @@ function W.askRecipes(row, code, page, query)
     W.dirty = true
 end
 
+local tradeRequest
+function W.requestTradeLink(row,code)
+    local id = token()
+    if not liveOffer(row) or not send(row.name,"V",id,row.token,code) then
+        return W.notice("Could not reach the crafter. Ask them to whisper their profession link.")
+    end
+    tradeRequest = {id=id,row=row,code=code,expires=GetTime()+6}
+    W.notice("Requesting " .. row.name .. "'s " .. W.professions[code] .. " link...")
+end
+
+function W.cancelTradeLink()
+    tradeRequest = nil
+end
+
 local declineCooldown, lookupCooldown = {}, {}
 local function receive(p, text, route, sender, _, language, localID, _, _, _, _, senderGUID)
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
@@ -279,7 +299,32 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
         return
     end
     if route ~= "WHISPER" or not identifier(id) then return end
-    if kind == "L" then
+    if kind == "V" then
+        local d = W.driver
+        if d and d.service == "craft" and d.token == a and W.professions[b] and d.spec:find(b,1,true)
+            and not c and (lookupCooldown[from] or 0) <= now + 1 then
+            lookupCooldown[from] = math.max(now,lookupCooldown[from] or 0) + 0.5
+            W.captureLink()
+            send(sender,"T",id,W.tradePackets(b)[1] or "-")
+        end
+        return
+    elseif kind == "T" then
+        local req = tradeRequest
+        if not req or req.id ~= id or key(req.row.name) ~= from or req.expires <= now or b then return end
+        local row = liveOffer(req.row)
+        if not row then return end
+        if a == "-" then
+            tradeRequest = nil
+            return W.notice(sender .. " has no shared profession link. Ask them to open the profession or whisper its link.")
+        end
+        local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
+        if W.tradeCode(a,owner) ~= req.code then return end
+        tradeRequest = nil
+        row.links = row.links or {}
+        row.links[req.code] = a
+        W.showProfession(row,req.code)
+        return
+    elseif kind == "L" then
         local d = W.driver
         if d and d.service == "craft" and a == d.token and W.professions[b] and d.spec:find(b,1,true)
             and c and #c <= 4 and c:match("^[1-9]%d*$") and valid(zone,70) and not spot
@@ -335,6 +380,10 @@ end
 
 local function tick()
     local now = GetTime()
+    if tradeRequest and tradeRequest.expires <= now then
+        tradeRequest = nil
+        W.notice("No profession link received. Ask the crafter to whisper their link or update Wyft.")
+    end
     if active then
         local id = GetChannelName(channel)
         if not W.channelID and id and id > 0 then nextAd = 0 end
@@ -389,6 +438,7 @@ frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("TRADE_SKILL_SHOW")
 frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 frame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
+local capturePending
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         WyftDB = WyftDB or {history={}, completed=0, total=0}
@@ -407,5 +457,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if active then receive(...) end
     else
         W.captureLink()
+        -- The first event can fire before the profession's Link button is ready.
+        if not capturePending and C_Timer.After then
+            capturePending = true
+            C_Timer.After(0.5,function() capturePending=nil; W.captureLink() end)
+        end
     end
 end)

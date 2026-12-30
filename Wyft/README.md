@@ -1,4 +1,4 @@
-# Wyft 0.5.1 alpha
+# Wyft 0.5.2 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -93,8 +93,14 @@ see your own active listing; Browse shows other characters.
 **Find a crafter:** In **Browse → Crafting**, click **All professions** and
 choose a profession. Click a character or **View** to open the same profession
 window as a trade chat link. With multiple professions and no filter, choose
-one when prompted. Both players need 0.5.1+ for native links. For listings
-without a native link, Wyft opens its own recipe catalog instead.
+one when prompted. **View** uses only WoW's trade link and prints a clickable
+copy in chat. **Recipes** opens Wyft's catalog. If a link is missing, Wyft
+0.5.2+ asks the crafter's addon for it directly. Both players should update.
+
+If your listing says **Recipes** instead of **Link**, open the profession and
+type `/wyft link`. If automatic capture fails, type `/wyft link ` with a space,
+insert your own profession chat link using the game's Link button, then press
+Enter. Wyft shares the link immediately if that profession is already listed.
 
 **Optional order catalog:** In `/wyft craft` → **My recipes**, review your
 books. **Import open book** does the same thing as `/wyft scan`: it replaces

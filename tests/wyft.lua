@@ -61,6 +61,7 @@ local function client(name, class, saved, fonts, profile)
         UnitGUID=function() return "Player-1234-ABCD1234" end,
         SetItemRef=function(payload,text,mouse) w.opened={payload,text,mouse} end,
         C_TradeSkillUI={
+            CanTradeSkillListLink=function() return not w.notReady end,
             GetTradeSkillListLink=function() return w.tradeLink end,
             IsTradeSkillLinked=function() return w.linked end,
             GetBaseProfessionInfo=function() return {professionID=171} end,
@@ -561,4 +562,35 @@ assert(listing.links.t==link and not listing.links.e)
 patron.click("View")
 assert(patron.opened[1]==link and patron.opened[3]=="LeftButton" and not patron.ride)
 assert(#tailor.queue==0 and not patron.window:IsShown())
+-- Lost link advertisement: View asks the crafter, without opening Wyft recipes.
+patron.open("browse")
+patron.opened,listing.links=nil,nil
+patron.click("View")
+assert(not patron.catalog and packets[1][2]:match("^V|"))
+deliver()
+assert(patron.opened[1]==link and not patron.catalog and not patron.window:IsShown())
+-- A recipe-only Engineering listing gains a trade link without reposting.
+local engineer = client("Mechanic","ROGUE")
+local customer = client("Tester","DRUID")
+assert(engineer.editRecipe("g","Rough Blasting Powder"))
+engineer.open("craft")
+engineer.click("Post Crafting")
+deliver()
+customer.click("Crafting")
+customer.click("All professions")
+customer.click("Engineering")
+customer.click("View")
+deliver()
+assert(not customer.catalog and not customer.opened and customer.message:find("no shared profession link"))
+local engLink="trade:Player-1234-ABCD1234:4036:202"
+engineer.open("link |Htrade:Player-1234-FFFFFFFF:4036:202|h[Engineering]|h")
+assert(not engineer.db.books.g.link)
+engineer.open("link |cffffd000|H"..engLink.."|h[Engineering]|h|r")
+deliver()
+customer.click("View")
+assert(customer.opened[1]==engLink and not customer.catalog and not customer.ride)
+customer.open("browse")
+customer.click("Recipes")
+deliver()
+assert(customer.catalog.names[1]=="Rough Blasting Powder")
 print("PASS: profession links, filters, services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")
