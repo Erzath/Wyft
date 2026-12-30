@@ -3,6 +3,33 @@
 In Discord, select **+ → Create My Own → For a club or community**. Use
 **Wyft | WoW Forever** and the [512 px Wyft icon](https://raw.githubusercontent.com/Erzath/Wyft/main/.github/curseforge/Wyft.png).
 
+## One-time setup bot
+
+Use a new server. The script creates missing categories, channels, eight roles,
+read-only announcements, private staff access, welcome and playtest posts, and a
+tagged help forum. It runs locally and exits. No hosting or Python packages needed.
+
+1. Visit [Discord Developer Portal](https://discord.com/developers/applications).
+   Create **Wyft Setup**. Under **Bot**, use **Reset Token** and copy the bot
+   token. Keep it private. No privileged intents are needed.
+2. From the Wyft repository root run `py .github/discord/setup.py` in a local
+   Windows terminal (or `python3 .github/discord/setup.py` with Python 3.10+).
+   Paste the token at the hidden prompt. It is used in memory only.
+3. In the browser, select the new server and authorize the bot. Return to the
+   terminal, confirm the server and type `WYFT`. No Administrator permission needed.
+4. At the prompt, enable Community in Discord using `#start-here` for rules and
+   `#staff` for updates. Press Enter to finish. If Community is already enabled
+   the script creates the forum immediately.
+5. Pin the playtest post, check the member view, assign roles and remove the bot.
+   Create an invite to `#start-here` with **Never** expiry and unlimited uses.
+
+The script reuses matching names, leaves existing permissions and nonempty
+channels alone, and does not move or delete channels. Discord's existing
+`#general` may need dragging into The Tavern. The roles have no server-wide
+management powers. Founder and Developer can post announcements; both roles
+and Moderator can see new staff channels. Assign these only to trusted people.
+The steps below are the manual setup alternative and the source of the messages.
+
 **Server description**
 
 ```text
