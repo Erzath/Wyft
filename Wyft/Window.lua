@@ -2,7 +2,8 @@ local _, W = ...
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
-local search, maximum, order, spot, price, toggle
+local search, maximum, order, price, toggle
+local locationMenu, meeting, meetingZone, landmark = nil, nil, nil, ""
 local categories, filter, offering, spec, skill = {}, nil, nil, nil, nil
 local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
@@ -293,6 +294,119 @@ local function input(x, width, title, length, value, changed, parent)
     return box
 end
 
+local function makeLocationMenu()
+    local menu = CreateFrame("Frame",nil,win)
+    menu:SetSize(658,350)
+    menu:SetPoint("TOPLEFT",16,-204)
+    menu:SetFrameLevel(win:GetFrameLevel()+15)
+    menu:EnableMouse(true)
+    fill(menu,0.055,0.065,0.075,0.99)
+    menu:Hide()
+    local heading = label(menu,14,14,535,"GameFontNormal")
+    local custom = input(40,410,"Custom landmark",48,"",nil,menu)
+    local choices, continent, zone, stage = {}
+    local function close()
+        custom:ClearFocus()
+        menu:Hide()
+    end
+    button(menu,553,7,94,"Close",close)
+    local function selectPlace(value)
+        close()
+        if panel == "Ride" then
+            local place = zone or GetRealZoneText() or ""
+            search:SetText(place .. (value == "" and "" or " - " .. value))
+        else
+            meetingZone, landmark = zone or (value ~= "" and GetRealZoneText() or nil), value
+        end
+        reset()
+    end
+    local function submit()
+        local text = custom:GetText():match("^%s*(.-)%s*$")
+        if text == "" or #text > 48 or text:find("[%c|]") then
+            heading:SetText("Enter a landmark (1-48 bytes, without | or control characters).")
+            return
+        end
+        selectPlace(text)
+    end
+    local apply = button(menu,466,135,150,"Use landmark",submit)
+    custom:SetScript("OnEnterPressed",submit)
+    custom:SetScript("OnEscapePressed",close)
+    menu:SetScript("OnHide",function() custom:ClearFocus() end)
+    local draw
+    local function chooseEntry(self)
+        local value = self.value
+        if stage == 1 then
+            if value ~= "Current zone" then
+                continent = value
+                draw(2)
+                return
+            end
+            local current = GetRealZoneText()
+            for name,zones in pairs(W.locations) do
+                if zones[current] then continent = name end
+            end
+        elseif stage == 2 then
+            zone = value
+        elseif value == "Other" then
+            draw(4)
+            return
+        else
+            selectPlace(value == "Zone only" and "" or value)
+            return
+        end
+        draw(3)
+    end
+    local back = button(menu,12,315,100,"Back",function()
+        draw(stage == 3 and not zone and 1 or stage-1)
+    end)
+    for i=1,27 do
+        choices[i] = button(menu,10+((i-1)%3)*214,45+math.floor((i-1)/3)*29,210,"",chooseEntry)
+    end
+    draw = function(step)
+        stage = step
+        local values = {}
+        local place = zone or GetRealZoneText() or ""
+        if step == 1 then
+            zone, continent = nil, nil
+            heading:SetText("1. Choose a continent or use your current zone")
+            values = {"Eastern Kingdoms","Kalimdor","Current zone"}
+        elseif step == 2 then
+            zone = nil
+            heading:SetText("2. " .. continent .. "  /  Choose a zone")
+            for name in pairs(W.locations[continent]) do table.insert(values,name) end
+            table.sort(values)
+        elseif step == 3 then
+            heading:SetText("3. " .. place .. "  /  Choose a dungeon, raid or landmark")
+            values = {"Zone only","Other"}
+            for _,name in ipairs(continent and W.locations[continent][place] or {}) do
+                table.insert(values,name)
+            end
+        else
+            heading:SetText(place .. "  /  Enter your own meeting point")
+            custom:SetText("")
+        end
+        back:SetShown(step > 1)
+        custom:ClearFocus()
+        custom:SetShown(step == 4)
+        custom.hint:SetShown(step == 4)
+        apply:SetShown(step == 4)
+        for i,b in ipairs(choices) do
+            b.value = values[i]
+            b:SetShown(b.value ~= nil)
+            if b.value then style.caption(b,b.value) end
+        end
+    end
+    function menu:open()
+        if self:IsShown() then close(); return end
+        search:ClearFocus()
+        spec:ClearFocus()
+        price:ClearFocus()
+        draw(1)
+        self:Show()
+    end
+    return menu
+end
+
 local function makePicker()
     local f = CreateFrame("Frame",nil,win)
     f:SetAllPoints()
@@ -367,6 +481,7 @@ local function makePicker()
 end
 
 local function show(tab)
+    locationMenu:Hide()
     picker:Hide()
     if tab == "Settings" or (options.theme == "match" and not win:IsShown()) then
         style.scan()
@@ -521,7 +636,11 @@ local function refreshOffer(d, ride)
     local caption = info and "Post " .. info.name or "Choose service"
     style.caption(toggle,d and "Close listing" or caption)
     toggle:SetEnabled(d ~= nil or (editable and info ~= nil))
-    for _,box in ipairs({spot, spec, price}) do
+    meeting:SetShown(info ~= nil)
+    meeting.title:SetShown(info ~= nil)
+    meeting:SetEnabled(editable)
+    if not editable then locationMenu:Hide() end
+    for _,box in ipairs({spec, price}) do
         local visible = info ~= nil and (box ~= spec or info.hint ~= nil)
         box:SetShown(visible)
         box.hint:SetShown(visible)
@@ -537,12 +656,13 @@ local function refreshOffer(d, ride)
         summary:SetText(supported and "Choose a service above to create a listing." or "Only Warlocks, Mages and Rogues can list services.")
         detail:SetText(supported and "Only services available to your class are shown." or "Use Browse to book a service.")
     else
-        local draft = {service=offering, spec=spec:GetText(), zone=GetRealZoneText() or "", spot=spot:GetText()}
+        local draft = {service=offering, spec=spec:GetText(), zone=meetingZone or GetRealZoneText() or "", spot=landmark}
         local fare = W.price(price:GetText())
         if W.validSpec(offering, draft.spec) and fare then
             summary:SetText(color(accent,"Preview: " .. W.location(draft) .. "   /   " .. W.money(fare)))
         else
-            summary:SetText(color(accent, "Selected: " .. info.name) .. "   /   " .. draft.zone)
+            summary:SetText(color(accent, "Selected: " .. info.name) .. "   /   " .. draft.zone ..
+                (landmark == "" and "" or " - " .. landmark))
         end
         detail:SetText(offering == "lock" and "Enter your lockpicking skill and the price for opening one lock."
             or "Check the service and total price before posting. Enter 0 for a free service.")
@@ -621,7 +741,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.2 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.3 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
@@ -764,7 +884,9 @@ function W.init()
             offerX = offerX + 127
         end
     end
-    search = input(22, 190, "Service, city or landmark", 80, "", reset)
+    local function openLocation() locationMenu:open() end
+    search = input(22, 134, "Search or pick location", 160, "", reset)
+    local browseLocation = button(win,158,135,55,"Pick",openLocation)
     skill = input(220, 100, "Min. skill", 3, "", reset)
     maximum = input(332, 134, "Max gold (optional)", 8, "", reset)
     order = button(win, 482, 135, 188, "Lowest price first", function(self)
@@ -775,14 +897,17 @@ function W.init()
     local function preview()
         if panel == "Drive" then refreshOffer(W.driver,W.ride) end
     end
-    spot = input(22, 148, "Landmark (optional)", 48, "", preview)
+    meeting = button(win,22,135,148,"Location...",openLocation)
+    meeting.title = label(win,22,119,148,"GameFontNormalSmall")
+    meeting.title:SetText("Meeting point")
     spec = input(178, 145, "", 48, "", preview)
     price = input(332, 134, "Total gold (0 = free)", 8, "", preview)
     toggle = button(win, 482, 135, 188, "Choose service", function()
-        if W.driver then W.stop() else W.start(spot:GetText(), price:GetText(), offering, spec:GetText()) end
+        if locationMenu:IsShown() then return W.notice("Choose a location or cancel the picker first.") end
+        if W.driver then W.stop() else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={search,maximum,order,skill}, Drive={spot,price,toggle,spec,offerLabel}}
+    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
     summary = label(win, 22, 166, 535)
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
@@ -803,6 +928,7 @@ function W.init()
     SLASH_WYFT1 = "/wyft"
     settings = makeSettings()
     picker = makePicker()
+    locationMenu = makeLocationMenu()
     makeGrip()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")

@@ -30,7 +30,7 @@ and behavior on busy realms still need player testing.
 2. Enable Wyft at character selection. Left-click the minimap **W** or type
    `/wyft` to browse. Right-click to offer services. Drag to reposition the
    button, or use `/wyft minimap reset` to restore it.
-3. Use `/wyft offer` to post a service, price and landmark. Customers choose
+3. Use `/wyft offer` to choose a service, meeting point and price. Customers choose
    a category in **Browse**, check the listing and click **Book**.
 
 Open **Options** or type `/wyft config` to choose Town board, Classic,

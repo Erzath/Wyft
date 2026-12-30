@@ -1,4 +1,4 @@
-# Wyft 0.4.2 alpha
+# Wyft 0.4.3 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -57,8 +57,11 @@ and search the service, destination or meeting point. In **Lockpicking**,
 enter the skill your lock requires under **Min. skill**.
 
 Use `/wyft offer` and click the service you want to provide, even if your
-class has only one choice. Browse filters never select your offer. Enter a
-nearby landmark; Wyft adds your current zone. Check the preview, then click
+class has only one choice. Browse filters never select your offer. The meeting
+point defaults to your current zone. Click **Location...** and pick a continent,
+zone and dungeon, raid or landmark. **Current zone** skips the first two steps.
+Choose **Zone only** for no landmark or **Other** to type one. On Browse, **Pick**
+fills the search box; clear it to see all locations. Check the preview, then click
 the named post button (for example, **Post Lockpicking**). The price is the
 total for one booking:
 
@@ -83,7 +86,7 @@ services. Wyft remembers each service's price separately.
    **Channel joined** on both. This indicates local channel membership, not
    confirmed delivery to other players. Wyft uses one temporary custom channel
    slot starting when you open it. If joining stalls, check for a free slot.
-2. On a Warlock, open `/wyft offer` and select **Summon**. Enter a landmark
+2. On a Warlock, open `/wyft offer` and select **Summon**. Choose a landmark
    and gold price (`1.50` means 1g 50s; `0` is free). Check that you have
    the spell, a Soul Shard and assistants ready, then click
    **Post Summon**. Closing the window keeps you listed.
@@ -127,8 +130,8 @@ order at the provider; only the first entry has an enabled Invite or Ready butto
 This build targets interfaces 16001 and 16002. Real-client channel delivery,
 party permissions and behavior at scale still need live testing. Listings
 are self-reported, one per sending character. No server verifies skill, spells,
-inventory, price, destination or payment. The zone is the provider's current zone; landmark
-text is optional. The board is not a global registry: clients must be able to
+inventory, price, destination or payment. The meeting point is selected by the
+provider. The board is not a global registry: clients must be able to
 communicate on the same channel. There is no cross-layer guarantee.
 
 Network messages use prefix `WYFT1`. Listings go to `WyftSummons` every

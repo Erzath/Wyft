@@ -52,7 +52,7 @@ local function advertise()
     end
 end
 
-function W.start(spot, price, service, spec)
+function W.start(spot, price, service, spec, meetingZone)
     if not service then return W.notice("Choose a service before posting.") end
     if not W.canOffer(service) or W.services[service].class ~= select(2, UnitClass("player")) then
         return W.notice("Your class cannot offer this service.")
@@ -62,12 +62,15 @@ function W.start(spot, price, service, spec)
         return W.notice(service == "portal" and "Enter a destination city (up to 48 bytes)." or "Enter a whole number from 1 to 999.")
     end
     if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
-    local zone, fare = GetRealZoneText(), W.price(price)
-    if not valid(zone, 80) or zone == "" then return W.notice("Zone unavailable.") end
+    local origin, fare = GetRealZoneText(), W.price(price)
+    local zone = meetingZone or origin
+    if not valid(origin, 80) or origin == "" or not valid(zone, 80) or zone == "" then
+        return W.notice("Zone unavailable.")
+    end
     if not valid(spot, 48) then return W.notice("Use a short landmark without | or control characters.") end
     if not fare then return W.notice("Enter gold from 0 to 99999.99, e.g. 1.50.") end
     WyftDB.prices[service] = price
-    W.driver = {zone=zone, spot=spot, fare=fare, token=token(), service=service, spec=spec}
+    W.driver = {zone=zone, origin=origin, spot=spot, fare=fare, token=token(), service=service, spec=spec}
     W.notice("Listing " .. W.location(W.driver) .. " for " .. W.money(fare) .. ".")
     advertise()
 end
@@ -265,7 +268,7 @@ local function tick()
     end
     if W.driver then
         local zone = GetRealZoneText()
-        if zone and zone ~= "" and zone ~= W.driver.zone then W.stop()
+        if zone and zone ~= "" and zone ~= W.driver.origin then W.stop()
         elseif now >= nextAd then advertise() end
     end
     for k, d in pairs(offers) do
