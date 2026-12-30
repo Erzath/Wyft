@@ -1,4 +1,5 @@
 local _, W = ...
+local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
 local search, maximum, order, spot, price, toggle
@@ -6,6 +7,7 @@ local categories, filter, offering, spec, skill = {}, nil, nil, nil, nil
 local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
 local options, settings, launcher, board, classic, empty, layoutRow
+local picker, nativeClose, flatClose
 local categoryOrder = {"all", unpack(W.categories)}
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
@@ -27,6 +29,7 @@ local function label(parent, x, y, width, font)
     text:SetWidth(width)
     text:SetJustifyH("LEFT")
     text:SetWordWrap(false)
+    style.label(text, font or "GameFontHighlight")
     return text
 end
 
@@ -39,6 +42,8 @@ local function button(parent, x, y, width, text, click)
     b:SetSize(width, 25)
     b:SetPoint("TOPLEFT", x, -y)
     b:SetText(text)
+    style.button(b, width)
+    b.wyftFace.text:SetText(text)
     b:SetScript("OnClick", click)
     return b
 end
@@ -51,9 +56,10 @@ local function artwork(parent, x, y, size)
 end
 
 local function ink(text, value, secondary)
-    local shade = options.classic and (secondary and "ebd7ad" or gold)
+    local shade = style.flat and (secondary and style.muted or style.fg)
+        or options.theme == "classic" and (secondary and "ebd7ad" or gold)
         or (secondary and "4f2b13" or "301707")
-    text:SetShadowOffset(0, options.classic and -1 or 0)
+    text:SetShadowOffset(0, options.theme == "classic" and -1 or 0)
     text:SetText(color(shade, value))
 end
 
@@ -80,12 +86,15 @@ local function reset()
 end
 
 local function applyOptions()
-    board:SetShown(not options.classic)
-    classic:SetShown(options.classic == true)
+    style.apply(options)
+    board:SetShown(not style.flat and options.theme ~= "classic")
+    classic:SetShown(options.theme == "classic")
+    nativeClose:SetShown(not style.flat)
+    flatClose:SetShown(style.flat)
     placeWindow()
     for i,r in ipairs(rows) do layoutRow(r, i) end
     if launcher then launcher() end
-    order:SetText(options.fastest and "Shortest queue first" or "Lowest price first")
+    style.caption(order, options.fastest and "Shortest queue first" or "Lowest price first")
     reset()
 end
 
@@ -93,23 +102,45 @@ local function makeSettings()
     local f = CreateFrame("Frame", nil, win)
     f:SetAllPoints()
     f:Hide()
-    local town = button(f, 22, 79, 156, "Town board", function()
-        options.classic = false
-        applyOptions()
-    end)
-    local dark = button(f, 184, 79, 156, "Classic", function()
-        options.classic = true
-        applyOptions()
-    end)
+    local themes = {}
+    for i,id in ipairs({"town","classic","modern","match"}) do
+        local name = ({town="Town board",classic="Classic",modern="Modern",match="Match UI"})[id]
+        local b = button(f, 22+(i-1)*119, 79, 115, name, function()
+            options.theme = id
+            applyOptions()
+        end)
+        b.wyftSelected = true
+        themes[id] = b
+    end
     button(f, 511, 79, 155, "Restore defaults", function()
         options = {}
         WyftDB.display = options
         WyftDB.hideMinimap, WyftDB.minimapAngle = nil, nil
         applyOptions()
     end)
-    local preview = label(f, 25, 130, 630, "GameFontNormalLarge")
-    label(f, 25, 165, 630):SetText("Changes apply immediately and are saved for this character.")
-    label(f, 25, 184, 630, "GameFontHighlightSmall"):SetText("Restoring defaults keeps your service prices, bookings and history.")
+    label(f, 23, 119, 212, "GameFontNormalSmall"):SetText("Typeface")
+    local family = button(f, 22, 135, 210, "Automatic", function() picker:open() end)
+    label(f, 242, 119, 130, "GameFontNormalSmall"):SetText("Text size")
+    local function adjust(delta)
+        local offset = math.min(2,math.max(-1,(options.fontDelta or 0)+delta))
+        options.fontDelta = offset ~= 0 and offset or nil
+        applyOptions()
+    end
+    local down = button(f,240,135,39,"A-",function() adjust(-1) end)
+    local fontSize = label(f,280,141,45)
+    fontSize:SetJustifyH("CENTER")
+    local up = button(f,326,135,39,"A+",function() adjust(1) end)
+    label(f,375,119,125,"GameFontNormalSmall"):SetText("Text edges")
+    local outline = button(f,374,135,121,"Plain",function()
+        options.outline = not options.outline
+        applyOptions()
+    end)
+    label(f,505,119,164,"GameFontNormalSmall"):SetText("Modern accent")
+    local accent = button(f,503,135,163,"Auto",function()
+        style.cycleAccent(options)
+        applyOptions()
+    end)
+    local preview = label(f, 25, 172, 640)
     local function setting(i, title, help)
         local y = 216 + (i-1)*55
         local heading = label(f, 38, y+4, 365)
@@ -118,7 +149,7 @@ local function makeSettings()
             local rule = f:CreateTexture(nil, "BACKGROUND")
             rule:SetPoint("TOPLEFT", 35, -y+5)
             rule:SetSize(620, 1)
-            rule:SetColorTexture(0.48, 0.30, 0.12, 0.55)
+            style.line(rule)
         end
         return function()
             ink(heading, title)
@@ -141,7 +172,7 @@ local function makeSettings()
             update()
             applyOptions()
         end)
-        entries[i] = function() draw(); control:SetText(value()) end
+        entries[i] = function() draw(); style.caption(control,value()) end
     end
     option(2, "Listing spacing", "Use six taller rows or eight compact rows.",
         function() return options.roomy and "Roomy (6)" or "Compact (8)" end,
@@ -166,9 +197,17 @@ local function makeSettings()
         if launcher then launcher("reset"); reset() end
     end)
     function f:refresh()
-        town:SetEnabled(options.classic == true)
-        dark:SetEnabled(not options.classic)
-        preview:SetText(options.classic and "Classic  -  Dark dialog and gold lettering" or "Town board  -  Oak frame and parchment")
+        for id,b in pairs(themes) do b:SetEnabled(id ~= (options.theme or "town")) end
+        style.caption(family, style.fontName(options.font))
+        local delta = options.fontDelta or 0
+        down:SetEnabled(delta > -1)
+        up:SetEnabled(delta < 2)
+        fontSize:SetText(delta == 0 and "Base" or string.format("%+d", delta))
+        style.caption(outline, options.outline and "Outline" or "Plain")
+        style.caption(accent, options.accent or "Auto")
+        accent:SetEnabled(style.flat)
+        preview:SetText(style.flat and color(style.accent, "Preview") .. "   Stormwind Portal   /   2g 50s   /   3 waiting"
+            or "Settings apply immediately to this character. Choose a typeface to preview installed fonts.")
         scaleText()
         smaller:SetEnabled((options.scale or 100) > 75)
         larger:SetEnabled((options.scale or 100) < 120 and win:GetScale() >= (options.scale or 100)/100 - 0.001)
@@ -178,10 +217,12 @@ local function makeSettings()
     return f
 end
 
-local function input(x, width, title, length, value, changed)
-    local hint = label(win, x, 119, width, "GameFontNormalSmall")
+local function input(x, width, title, length, value, changed, parent)
+    parent = parent or win
+    local hint = label(parent, x, 119, width, "GameFontNormalSmall")
     hint:SetText(title)
-    local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    style.field(box)
     box:SetSize(width - 10, 26)
     box:SetPoint("TOPLEFT", x + 5, -135)
     box:SetMaxLetters(length)
@@ -194,7 +235,85 @@ local function input(x, width, title, length, value, changed)
     return box
 end
 
+local function makePicker()
+    local f = CreateFrame("Frame",nil,win)
+    f:SetAllPoints()
+    f:Hide()
+    local choices, index, query = {}, 1
+    local heading = label(f,24,84,440,"GameFontNormalLarge")
+    heading:SetText("Choose a typeface")
+    local function back()
+        query:ClearFocus()
+        f:Hide()
+        settings:Show()
+        applyOptions()
+    end
+    button(f,511,79,155,"Back to options",back)
+    local info = label(f,24,171,635)
+    local count = label(f,282,569,126)
+    count:SetJustifyH("CENTER")
+    local prev = button(f,152,562,116,"Previous",function() index=index-1; f:update() end)
+    local nextPage = button(f,422,562,116,"Next",function() index=index+1; f:update() end)
+    query = input(24,410,"Search installed fonts",64,"",function()
+        index=1
+        f:update()
+    end,f)
+    button(f,451,135,214,"Use automatic font",function()
+        options.font = nil
+        back()
+    end)
+    for i=1,6 do
+        local top = 217+(i-1)*55
+        local choice = {name=label(f,38,top,445),sample=label(f,38,top+20,445)}
+        choice.button = button(f,494,top+6,149,"Select",function()
+            options.font = choice.entry.id
+            back()
+        end)
+        choice.button.wyftSelected = true
+        choices[i]=choice
+    end
+    function f:update()
+        local found = style.fonts(query:GetText())
+        local pages = math.max(1, math.ceil(#found/6))
+        index = math.min(index,pages)
+        count:SetText(index.." / "..pages)
+        prev:SetEnabled(index>1)
+        nextPage:SetEnabled(index<pages)
+        info:SetText(#found==0 and "No matching fonts. Clear your search to see all fonts."
+            or "Includes fonts registered by enabled addons through LibSharedMedia.")
+        for i,c in ipairs(choices) do
+            local entry = found[(index-1)*6+i]
+            c.entry = entry
+            c.name:SetShown(entry~=nil)
+            c.sample:SetShown(entry~=nil)
+            c.button:SetShown(entry~=nil)
+            if entry then
+                ink(c.name,entry.name,true)
+                style.preview(c.sample,entry.path)
+                ink(c.sample,"Summon to Booty Bay   /   1g 25s   /   8 waiting")
+                local selected = options.font==entry.id
+                style.caption(c.button,selected and "Selected" or "Select")
+                c.button:SetEnabled(not selected)
+            end
+        end
+    end
+    function f:open()
+        style.scan()
+        settings:Hide()
+        self:Show()
+        index=1
+        query:SetText("")
+        self:update()
+    end
+    return f
+end
+
 local function show(tab)
+    picker:Hide()
+    if tab == "Settings" or (options.theme == "match" and not win:IsShown()) then
+        style.scan()
+        style.apply(options)
+    end
     panel = tab
     win:Show()
     for name, b in pairs(tabs) do b:SetEnabled(name ~= panel) end
@@ -269,7 +388,11 @@ layoutRow = function(r, i)
     r:SetSize(642, pitch-1)
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", 24, -211-(i-1)*pitch)
-    r.stripe:SetColorTexture(options.classic and 0.9 or 0.2, 0.22, 0.04, i%2 == 0 and 0.10 or 0)
+    if style.flat then
+        r.stripe:SetColorTexture(0.65,0.75,0.85,i%2 == 0 and 0.09 or 0.035)
+    else
+        r.stripe:SetColorTexture(options.theme == "classic" and 0.9 or 0.2, 0.22, 0.04, i%2 == 0 and 0.10 or 0)
+    end
     local function move(widget, left, top)
         widget:ClearAllPoints()
         widget:SetPoint("TOPLEFT", left, -top-inset)
@@ -301,7 +424,7 @@ local function drawRow(r, item, index)
         r.place = W.location(item.row)
         title = "#" .. index .. "   " .. item.name
         local group = W.services[item.row.service].group
-        r.invite:SetText(group and "Invite" or "Ready")
+        style.caption(r.invite,group and "Invite" or "Ready")
         local status = group and "Invite requested" or "Ready to trade"
         sub = (item.accepted and status or "Waiting") .. (item.manual and " (manual)" or "") .. "   /   " .. r.place
         fare = item.row.fare
@@ -323,6 +446,7 @@ local function drawRow(r, item, index)
     ink(r.title, title)
     ink(r.sub, sub, true)
     ink(r.fare, W.money(fare))
+    if style.flat then r.fare:SetText(color(style.accent, W.money(fare))) end
 end
 
 function W.refresh(paging)
@@ -355,14 +479,14 @@ function W.refresh(paging)
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
     cancel:SetShown(panel == "Ride" and ride ~= nil)
     local configuring = panel == "Settings"
-    settings:SetShown(configuring)
+    settings:SetShown(configuring and not picker:IsShown())
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
         widget:SetShown(not configuring)
     end
     if configuring then
         for _,r in ipairs(rows) do r:Hide() end
         empty:Hide()
-        settings:refresh()
+        if not picker:IsShown() then settings:refresh() end
         return
     end
     if panel == "Ride" then
@@ -375,16 +499,16 @@ function W.refresh(paging)
         if not validSkill then message = "Enter the skill required for your lock."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
-        summary:SetText(ride and color(gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
+        summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
         detail:SetText(ride and W.location(ride.row) or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
-        toggle:SetText(d and "Close listing" or "Go online")
+        style.caption(toggle,d and "Close listing" or "Go online")
         toggle:SetEnabled(offering ~= nil and (d ~= nil or (#results == 0 and not ride)))
         spec:SetEnabled(not d)
         spot:SetEnabled(not d)
         price:SetEnabled(not d)
-        summary:SetText(d and color(gold, W.location(d) .. "   /   " .. W.money(d.fare)) or
+        summary:SetText(d and color(style.flat and style.accent or gold, W.location(d) .. "   /   " .. W.money(d.fare)) or
             (offering and "Offline   /   " .. W.services[offering].name .. "   /   " .. (GetRealZoneText() or "") or "Warlocks, Mages and Rogues can list services."))
         detail:SetText("Serve in order. Done logs the quoted price; X declines. Add a customer with /wyft add Name.")
     else
@@ -418,7 +542,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(muted, W.message or "Wyft 0.3.0 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.0 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
@@ -499,6 +623,9 @@ end
 function W.init()
     WyftDB.display = WyftDB.display or {}
     options = WyftDB.display
+    if options.classic then options.theme = "classic" end
+    options.classic = nil
+    style.scan()
     win = CreateFrame("Frame", "WyftWindow", UIParent)
     win:SetSize(690, 601)
     win:SetPoint("CENTER")
@@ -518,7 +645,7 @@ function W.init()
     win:SetScript("OnHide", stop)
     win:Hide()
     tinsert(UISpecialFrames, "WyftWindow")
-    fill(win, 0.12, 0.075, 0.035)
+    style.background(win)
     board = win:CreateTexture(nil, "BORDER")
     board:SetAllPoints()
     board:SetTexture("Interface\\AddOns\\Wyft\\Board")
@@ -536,24 +663,28 @@ function W.init()
     title:SetText("Wyft Service Board")
     network = label(win, 490, 52, 170)
     network:SetJustifyH("RIGHT")
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -8, -6)
+    nativeClose = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+    nativeClose:SetPoint("TOPRIGHT", -8, -6)
+    flatClose = button(win,650,7,30,"X",function() win:Hide() end)
     for i, name in ipairs({"Ride", "Drive", "History", "Settings"}) do
         local titleText = ({Ride="Browse", Drive="Offer", Settings="Options"})[name] or name
         tabs[name] = button(win, 18 + (i-1)*115, 46, 111, titleText, function() show(name) end)
+        tabs[name].wyftSelected = true
     end
     categories.all = button(win, 18, 79, 60, "All", function() choose("all") end)
+    categories.all.wyftSelected = true
     for i, id in ipairs(W.categories) do
         local info = W.services[id]
         if not offering and info.class == W.class then offering = id end
         categories[id] = button(win, 79 + (i-1)*99, 79, 98, info.name, function() choose(id) end)
+        categories[id].wyftSelected = true
     end
     search = input(22, 190, "Service, city or landmark", 80, "", reset)
     skill = input(220, 100, "Min. skill", 3, "", reset)
     maximum = input(332, 134, "Max gold (optional)", 8, "", reset)
     order = button(win, 482, 135, 188, "Lowest price first", function(self)
         options.fastest = not options.fastest
-        self:SetText(options.fastest and "Shortest queue first" or "Lowest price first")
+        style.caption(self,options.fastest and "Shortest queue first" or "Lowest price first")
         reset()
     end)
     spot = input(22, 148, "Landmark (optional)", 48, "", nil)
@@ -582,6 +713,7 @@ function W.init()
     following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
     settings = makeSettings()
+    picker = makePicker()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
         cmd = cmd:lower()

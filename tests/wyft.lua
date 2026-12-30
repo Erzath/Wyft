@@ -26,6 +26,17 @@ function widget:Hide() self.visible = false end
 function widget:SetShown(v) self.visible = v end
 function widget:IsShown() return self.visible and (not self.parent or self.parent:IsShown()) end
 function widget:SetEnabled(v) self.disabled = not v end
+function widget:IsEnabled() return not self.disabled end
+function widget:IsMouseOver() return false end
+function widget:GetFont() return self.font or "Game.ttf", self.fontSize or 12, "" end
+function widget:SetFont(path,size,flags)
+    self.font,self.fontSize,self.flags = path,size,flags
+    return true
+end
+function widget:GetTextColor() return 1,1,1 end
+function widget:GetRegions() end
+function widget:GetFontString() self.label=self.label or frame(); return self.label end
+widget.SetTextColor, widget.HookScript = noop, noop
 widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
 widget.SetTexture, widget.SetHighlightTexture = noop, noop
 widget.SetBackdrop, widget.SetShadowOffset = noop, noop
@@ -36,7 +47,7 @@ function widget:GetCenter() return 980,530 end
 function widget:StartMoving() self.dragging = true end
 function widget:StopMovingOrSizing() self.dragging = false end
 
-local function client(name, class, saved)
+local function client(name, class, saved, fonts, profile)
     local w, objects = {}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
@@ -48,7 +59,14 @@ local function client(name, class, saved)
         InviteUnit=function(target) w.invited=target end, date=os.date,
         C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
         SlashCmdList={}, tinsert=table.insert, UISpecialFrames={},
-        WyftDB=saved,
+        WyftDB=saved, NaowhForever=profile,
+        GameFontNormal=frame(), STANDARD_TEXT_FONT="Game.ttf",
+        LibStub=fonts and {GetLibrary=function()
+            return {
+                List=function() local names={} for k in pairs(fonts) do names[#names+1]=k end return names end,
+                Fetch=function(_,kind,key) return fonts[key] end,
+            }
+        end},
         UIParent={GetWidth=function() return 1920 end,GetHeight=function() return 1080 end,IsShown=function() return true end},
         Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
             GetWidth=function() return 140 end, GetHeight=function() return 140 end,
@@ -56,6 +74,7 @@ local function client(name, class, saved)
         GameTooltip={Hide=noop}, GetCursorPosition=function() return 150,140 end,
         CreateFrame=function(...)
             local o = frame(...)
+            if select(1,...)=="EditBox" then w.edit=o end
             if o.name == "WyftMinimapButton" then w.button = o end
             if o.name == "WyftWindow" then w.window = o end
             objects[#objects+1] = o
@@ -301,7 +320,7 @@ custom.click("Movable")
 custom.click("Button shown")
 custom.click("Lowest price first")
 custom.click("+")
-assert(ledger.display.classic and ledger.display.noIcons and ledger.display.fastest and ledger.display.roomy)
+assert(ledger.display.theme=="classic" and ledger.display.noIcons and ledger.display.fastest and ledger.display.roomy)
 assert(not custom.button:IsShown() and custom.window:GetScale()==1.05)
 local loaded = client("Custom","MAGE",ledger)
 loaded.window.scripts.OnDragStart()
@@ -317,4 +336,45 @@ loaded.open("config")
 loaded.click("Restore defaults")
 assert(loaded.window:GetScale()==1 and loaded.button:IsShown() and not ledger.display.locked)
 assert(loaded.ride and ledger.prices.food=="1.25" and ledger.total==125 and ledger.completed==1)
-print("PASS: six services, booking, queue, history, message validation, minimap, board settings, paging and persistence")
+local media = {Naowh="Naowh.ttf",["PT Sans"]="PT.ttf",["Other Font"]="Other.ttf"}
+local ui = client("Styles","MAGE",{display={classic=true},history={},total=0,completed=0},media)
+assert(ui.db.display.theme=="classic")
+ui.open("config")
+ui.click("Modern")
+assert(ui.style.flat and ui.style.fontName()=="Auto: PT Sans")
+ui.click("Match UI")
+ui.click("Auto")
+ui.click("A+")
+ui.click("Plain")
+ui.click("Auto: Naowh")
+ui.input("Search installed fonts","other")
+ui.click("Select")
+assert(ui.db.display.font=="lsm:Other Font" and ui.db.display.accent=="Class")
+assert(ui.edit.font=="Other.ttf" and ui.edit.fontSize==14 and ui.edit.flags=="OUTLINE")
+ui.click("Other Font")
+ui.click("Next")
+ui.click("Previous")
+ui.click("Use automatic font")
+ui.click("Browse")
+assert(ui.window:IsShown() and ui.style.fontName()=="Auto: Naowh")
+ui.click("Options")
+ui.click("Auto: Naowh")
+ui.input("Search installed fonts","Naowh")
+ui.click("Select")
+local fallback = client("Styles","MAGE",ui.db)
+assert(fallback.style.flat and fallback.style.fontName(ui.db.display.font)=="Unavailable - Game UI")
+fallback.open("options")
+fallback.click("Restore defaults")
+assert(not fallback.style.flat and not fallback.db.display.font)
+local profile = {THEME={accent={r=1,g=0.5,b=0}},UIFontPath=function() return "Personal.ttf" end}
+local matched=client("Profile","WARLOCK",nil,media,profile)
+matched.open("config")
+matched.click("Match UI")
+assert(matched.edit.font=="Personal.ttf" and matched.style.accent=="ff8000")
+profile.THEME.accent = {r=0,g=1,b=0}
+profile.UIFontPath = function() error("font not available") end
+matched.open("config")
+assert(matched.style.accent=="00ff00" and matched.edit.font=="Naowh.ttf")
+matched.click("Town board")
+assert(matched.edit.font=="Game.ttf" and profile.THEME.accent.g==1)
+print("PASS: services, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")

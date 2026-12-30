@@ -1,4 +1,4 @@
-# Wyft 0.3.0 alpha
+# Wyft 0.4.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -24,6 +24,18 @@ Changes apply immediately and are saved per character.
 
 - **Town board** uses parchment and a wooden frame. **Classic** uses the game's
   dark dialog frame and gold text.
+- **Modern** uses flat, dark blue panels with teal accents and PT Sans when
+  available. **Match UI** reads the active NaowhForever theme and fonts if
+  available. Otherwise it uses a dark layout with the registered Naowh font
+  or your game UI font. Reopen Options to refresh after changing profiles.
+- Click **Typeface**'s current value to search and preview installed shared
+  fonts. Choose **Use automatic font** to follow your theme again. Adjust
+  text with **A- / A+** independently of window scale, and toggle outlines.
+  Buttons cap text size to leave room for labels.
+- **Modern accent** cycles through Auto, Class, Teal, Blue, Amber and Violet
+  in Modern and Match UI. Use Auto to follow the active palette.
+- No other addon is required. Fonts from LibSharedMedia are loaded from
+  enabled addons, not bundled with Wyft. Wyft never changes their settings.
 - Adjust the window from 75% to 120%, limited by your screen size. Drag the
   frame wherever you like, then choose **Movable** to lock it in place.
 - Switch between eight compact rows and six taller rows, toggle service icons

@@ -1,7 +1,8 @@
 ## Interface: 16001, 16002
 ## Title: Wyft
 ## Notes: Summons, Mage food, water and portals, and Rogue lockpicking. Type /wyft.
-## Version: 0.3.0-alpha
+## Version: 0.4.0-alpha
+## OptionalDeps: LibSharedMedia-3.0, NaowhUI_Media, NaowhForever
 ## X-Curse-Project-ID: 1917804
 ## X-License: GPL-3.0-only
 ## Author: Wyft Contributors
@@ -11,4 +12,5 @@
 
 Market.lua
 Network.lua
+Appearance.lua
 Window.lua

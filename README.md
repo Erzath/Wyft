@@ -32,9 +32,10 @@ and behavior on busy realms still need player testing.
 3. Use `/wyft offer` to post a service, price and landmark. Customers choose
    a category in **Browse**, check the listing and click **Book**.
 
-Open **Options** or type `/wyft config` to switch between a wooden town
-notice board and a classic dark WoW dialog. Adjust scale, row spacing, icons,
-sort order and window position separately for each character.
+Open **Options** or type `/wyft config` to choose Town board, Classic,
+Modern or Match UI. Match UI can pick up your active NaowhForever palette
+and fonts. Search and preview fonts registered by other addons through
+LibSharedMedia. Your appearance settings are saved per character.
 
 Wyft uses its own network. For your first test, bring a friend on the same
 realm and faction. See the [player guide](Wyft/README.md) for all commands.
