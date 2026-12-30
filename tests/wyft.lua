@@ -57,6 +57,15 @@ local function client(name, class, saved, fonts, profile)
         GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return false end,
         JoinTemporaryChannel=function(channel) w.joined=channel end,
         InviteUnit=function(target) w.invited=target end, date=os.date,
+        ChatFrame_SendTell=function(target) w.tell=target end,
+        C_TradeSkillUI={
+            IsTradeSkillLinked=function() return w.linked end,
+            GetBaseProfessionInfo=function() return {professionID=171} end,
+            GetAllRecipeIDs=function() return {1,2,3,4,5} end,
+            GetRecipeInfo=function(id)
+                return {learned=id~=5, name=({"Healing Potion","Mana Potion","Elixir of Giants","Swiftness Potion","Unlearned"})[id]}
+            end,
+        },
         C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
         SlashCmdList={}, tinsert=table.insert, UISpecialFrames={},
         WyftDB=saved, NaowhForever=profile,
@@ -456,4 +465,62 @@ matched.open("config")
 assert(matched.style.accent=="00ff00" and matched.edit.font=="Naowh.ttf")
 matched.click("Town board")
 assert(matched.edit.font=="Game.ttf" and profile.THEME.accent.g==1)
-print("PASS: services, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")
+-- Any class can publish multiple books. Only the chosen recipe is booked.
+local smith = client("Maker","PRIEST")
+local buyer = client("Shopper","DRUID")
+smith.open("craft")
+assert(not pcall(smith.click,"Post Crafting"))
+smith.click("My recipes")
+smith.linked=true
+smith.click("Import open book")
+assert(not next(smith.db.books))
+smith.linked=false
+smith.click("Import open book")
+assert(smith.db.books.a.recipes["Healing Potion"] and not smith.db.books.a.recipes.Unlearned)
+smith.click("Blacksmithing")
+smith.input("Recipe name","Arcanite Reaper")
+smith.click("Add recipe")
+smith.click("Unlist profession")
+assert(smith.publishedBooks()=="a")
+smith.click("List profession")
+smith.click("Back")
+smith.input("Fee per craft (gold)","2.25")
+smith.click("Post Crafting")
+assert(smith.driver.spec=="ab" and not smith.editRecipe("a","New"))
+deliver()
+assert(#buyer.search("blacksmith",225,false,"craft")==1)
+buyer.click("Crafting")
+buyer.click("Recipes")
+assert(packets[1][3]=="WHISPER")
+deliver()
+assert(#buyer.catalog.names==3 and buyer.catalog.pages==2)
+buyer.click("Next page")
+deliver()
+assert(buyer.catalog.names[1]=="Swiftness Potion")
+buyer.input("Recipe name","mana")
+buyer.click("Search")
+deliver()
+assert(#buyer.catalog.names==1 and buyer.catalog.names[1]=="Mana Potion")
+buyer.click("Blacksmithing")
+deliver()
+buyer.click("Whisper")
+assert(buyer.tell=="Maker" and not buyer.ride)
+smith.event(nil,"CHAT_MSG_ADDON","WYFT1","R|2-2|"..smith.driver.token.."|b|Fake","WHISPER","Other")
+assert(#smith.queue==0)
+buyer.click("Request")
+deliver()
+assert(smith.queue[1].row.recipe=="Arcanite Reaper" and buyer.ride.row.profession=="b")
+assert(not smith.driver.recipe and #smith.sounds==1)
+smith.click("Ready")
+deliver()
+assert(buyer.ride.status=="Ready to trade")
+smith.click("Done")
+deliver()
+assert(not buyer.ride and buyer.db.history[1].place:find("Arcanite Reaper") and smith.db.total==225)
+buyer.click("Recipes")
+deliver()
+smith.click("Close listing")
+deliver()
+buyer.click("Request")
+assert(not buyer.ride and #smith.queue==0)
+print("PASS: services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")

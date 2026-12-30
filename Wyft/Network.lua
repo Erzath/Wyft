@@ -54,10 +54,14 @@ end
 
 function W.start(spot, price, service, spec, meetingZone)
     if not service then return W.notice("Choose a service before posting.") end
-    if not W.canOffer(service) or W.services[service].class ~= select(2, UnitClass("player")) then
+    if not W.canOffer(service) or (service ~= "craft" and W.services[service].class ~= select(2, UnitClass("player"))) then
         return W.notice("Your class cannot offer this service.")
     end
     spec = spec or ""
+    if service == "craft" then
+        spec = W.publishedBooks()
+        if spec == "" then return W.notice("Add recipes and list a profession first.") end
+    end
     if not W.validSpec(service, spec) then
         return W.notice(service == "portal" and "Enter a destination city (up to 48 bytes)." or "Enter a whole number from 1 to 999.")
     end
@@ -91,13 +95,29 @@ local function record(role, other, row)
     end
 end
 
-function W.book(row)
+local function liveOffer(row)
+    local current = offers[key(row.name)]
+    if current and current.expires > GetTime() and current.token == row.token
+        and current.service == row.service and current.spec == row.spec and current.fare == row.fare
+        and current.zone == row.zone and current.spot == row.spot then return current end
+end
+
+function W.book(row, profession, recipe)
     if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
-    if offers[key(row.name)] ~= row or row.expires <= GetTime() then
+    local current = liveOffer(row)
+    if not current or current.waiting >= W.capacity or (row.service ~= "craft" and current ~= row) then
         return W.notice("That offer has changed. Please choose again.")
     end
     local id = token()
-    if not send(row.name, "R", id, row.token) then return W.notice("Request failed to send.") end
+    local sent
+    if row.service == "craft" then
+        row = W.craftOrder(current, profession, recipe)
+        if not row then return W.notice("Choose a recipe first.") end
+        sent = send(row.name, "R", id, row.token, profession, recipe)
+    else
+        sent = send(row.name, "R", id, row.token)
+    end
+    if not sent then return W.notice("Request failed to send.") end
     W.ride = {id=id, row=row, status="Request sent", expires=GetTime()+15}
     W.notice("Requested " .. W.location(row) .. " from " .. row.name .. " for " .. W.money(row.fare) .. ".")
 end
@@ -167,17 +187,25 @@ function W.customerAlert(cycle, play)
     return alert.name, alert.kit ~= nil
 end
 
-local function enqueue(name, id, manual)
+local function enqueue(name, id, manual, profession, recipe)
     if not W.driver or #queue >= W.capacity or key(name) == me then return false end
     for _, q in ipairs(queue) do if key(q.name) == key(name) then return false end end
-    queue[#queue+1] = {name=name, id=id, row=W.driver, manual=manual, expires=GetTime()+75}
+    local row = W.driver
+    if row.service == "craft" then
+        local book = WyftDB.books[profession]
+        if not book or not book.listed or not book.recipes[recipe] then return false end
+        row = W.craftOrder(row,profession,recipe)
+        if not row then return false end
+    elseif profession or recipe then return false end
+    queue[#queue+1] = {name=name, id=id, row=row, manual=manual, expires=GetTime()+75}
     reply(#queue)
-    W.notice(name .. " joined your queue (#" .. #queue .. ").")
+    W.notice(name .. " joined your queue (#" .. #queue .. ")." .. (recipe and " " .. recipe or ""))
     if not manual then W.customerAlert(false, true) end
     return true
 end
 
 function W.add(name)
+    if W.driver and W.driver.service == "craft" then return W.notice("Customers must select a recipe for craft orders.") end
     if not valid(name, 64) or not name:match("^[%a\128-\255][%a\128-\255%-]*$") or not enqueue(name, token(), true) then
         W.notice("Use /wyft add Name while listed, with room for a new customer.")
     end
@@ -187,7 +215,18 @@ local function identifier(s)
     return s and #s <= 24 and s:match("^%d+%-%d+$")
 end
 
-local declineCooldown = {}
+function W.askRecipes(row, code, page, query)
+    local request = {row=row, code=code, page=page, query=query, id=token(), expires=GetTime()+10}
+    W.catalog = request
+    if not liveOffer(row) then request.error = "Listing expired. Go back and choose another crafter."
+    elseif not valid(query,70) then request.error = "Use a short search without | or control characters."
+    elseif not send(row.name,"L",request.id,row.token,code,page,query) then
+        request.error = "Could not reach the crafter. Try Search again."
+    end
+    W.dirty = true
+end
+
+local declineCooldown, lookupCooldown = {}, {}
 local function receive(p, text, route, sender, _, language, localID)
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
@@ -220,6 +259,29 @@ local function receive(p, text, route, sender, _, language, localID)
         return
     end
     if route ~= "WHISPER" or not identifier(id) then return end
+    if kind == "L" then
+        local d = W.driver
+        if d and d.service == "craft" and a == d.token and W.professions[b] and d.spec:find(b,1,true)
+            and c and #c <= 4 and c:match("^[1-9]%d*$") and valid(zone,70) and not spot
+            and (lookupCooldown[from] or 0) <= now + 1 then
+            -- Allow a short burst of page changes, then four queries per second.
+            lookupCooldown[from] = math.max(now,lookupCooldown[from] or 0) + 0.25
+            local names,pages = W.recipePage(b,zone,tonumber(c))
+            send(sender,"B",id,pages,unpack(names))
+        end
+        return
+    elseif kind == "B" then
+        local request = W.catalog
+        if request and request.id == id and key(request.row.name) == from and not request.names
+            and not request.error and now < request.expires and liveOffer(request.row)
+            and a and #a <= 4 and a:match("^[1-9]%d*$") and not spot then
+            local names = {b,c,zone}
+            for _,name in ipairs(names) do if not W.recipeName(name) then return end end
+            request.names,request.pages,W.dirty = names,tonumber(a),true
+            request.page = math.min(request.page,request.pages)
+        end
+        return
+    end
     if kind == "R" or kind == "C" or kind == "H" then
         for i, q in ipairs(queue) do
             if not q.manual and key(q.name) == from and q.id == id then
@@ -229,7 +291,7 @@ local function receive(p, text, route, sender, _, language, localID)
             end
         end
         if kind == "R" and identifier(a) then
-            if W.driver and a == W.driver.token and enqueue(sender, id) then return end
+            if W.driver and a == W.driver.token and not zone and enqueue(sender, id, false, b, c) then return end
             if not declineCooldown[from] then
                 declineCooldown[from] = now + 2
                 send(sender, "D", id)
@@ -265,6 +327,13 @@ local function tick()
     end
     for k, untilTime in pairs(declineCooldown) do
         if now >= untilTime then declineCooldown[k] = nil end
+    end
+    for k, untilTime in pairs(lookupCooldown) do
+        if now >= untilTime then lookupCooldown[k] = nil end
+    end
+    local request = W.catalog
+    if request and not request.names and not request.error and now >= request.expires then
+        request.error,W.dirty = "No reply. Try Search again or choose another crafter.",true
     end
     if W.driver then
         local zone = GetRealZoneText()
@@ -304,6 +373,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         me, faction = key(UnitName("player")), UnitFactionGroup("player")
         W.class = select(2, UnitClass("player"))
         WyftDB.prices = WyftDB.prices or {}
+        WyftDB.books = WyftDB.books or {}
         if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
             WyftDB.prices.summon = WyftDB.price
         end

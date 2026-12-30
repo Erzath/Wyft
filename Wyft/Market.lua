@@ -7,17 +7,19 @@ W.services = {
     water = {name="Water", class="MAGE", hint="Quantity (e.g. 20)"},
     combo = {name="Food + water", class="MAGE", hint="Quantity of each"},
     lock = {name="Lockpicking", class="ROGUE", hint="Your skill (per lock)"},
+    craft = {name="Crafting"},
 }
-W.categories = {"summon", "portal", "food", "water", "combo", "lock"}
+W.categories = {"summon", "portal", "food", "water", "combo", "lock", "craft"}
 
 function W.canOffer(service)
     local info = W.services[service]
-    return info ~= nil and info.class == W.class
+    return info ~= nil and (service == "craft" or info.class == W.class)
 end
 
 function W.validSpec(service, spec)
     if not W.services[service] or type(spec) ~= "string" then return false end
     if service == "summon" then return spec == "" end
+    if service == "craft" then return W.validProfessions(spec) end
     if service == "portal" then
         return #spec <= 48 and spec:find("%S") ~= nil and not spec:find("[%c|]")
     end
@@ -27,6 +29,10 @@ end
 function W.description(row)
     local name = W.services[row.service].name
     if row.service == "summon" then return name end
+    if row.service == "craft" then
+        return row.recipe and (row.recipe .. " (" .. W.professions[row.profession] .. ")")
+            or W.professionNames(row.spec)
+    end
     if row.service == "portal" then return name .. " to " .. row.spec end
     if row.service == "lock" then return name .. " (skill " .. row.spec .. ", 1 lock)" end
     return name .. " x" .. row.spec .. (row.service == "combo" and " each" or "")
@@ -67,7 +73,8 @@ function W.search(query, limit, fastest, category, minSkill)
         if (not category or category == row.service)
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
-           and W.location(row):lower():find(query:lower(), 1, true) then
+           and (W.location(row):lower():find(query:lower(), 1, true)
+                or (row.service == "craft" and row.name:lower():find(query:lower(),1,true))) then
             rows[#rows + 1] = row
         end
     end

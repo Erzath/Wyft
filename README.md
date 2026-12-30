@@ -14,6 +14,12 @@ free services, and manage a first-come, first-served queue.
 | Mage | Portal | One portal from the meeting point to the listed city |
 | Mage | Food, water, or both | The listed quantity, per item type for combo packs |
 | Rogue | Lockpicking | One lock; filter by minimum skill |
+| Any | Crafting | One craft; buyer supplies materials |
+
+**Crafting:** Open your profession and type `/wyft scan`, then `/wyft craft`
+to review and post your recipe books. Buyers can open **Browse → Crafting**,
+click a crafter and request a specific recipe. Both players need Wyft 0.5+.
+[How crafting orders work](Wyft/README.md#crafting-orders).
 
 **Alpha:** the simulated clients pass local tests. In-game discovery, invitations
 and behavior on busy realms still need player testing.
@@ -46,6 +52,7 @@ realm and faction. See the [player guide](Wyft/README.md) for all commands.
 | Where to look | What to check |
 | --- | --- |
 | [Market.lua](Wyft/Market.lua) | Price first, then queue length, or the reverse if the customer prefers. Exact ties are shuffled locally. |
+| [Crafting.lua](Wyft/Crafting.lua) | Profession imports, recipe selection and catalog searches. |
 | [Network.lua](Wyft/Network.lua) | Listing expiry, request IDs, sender checks, and queue order. |
 | [Window.lua](Wyft/Window.lua) | What a customer sees and how a provider is selected. |
 | [Simulated clients](tests/wyft.lua) | Tie permutations, stale fares, cancellations, timeouts and booking flow. |

@@ -1,4 +1,4 @@
-# Wyft 0.4.3 alpha
+# Wyft 0.5.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -7,7 +7,7 @@ the release or [read the license online](https://github.com/Erzath/Wyft/blob/mai
 
 An independent, free services board for WoW Forever. Wyft uses its own
 network. Version 0.1 clients still see summons. Both players need 0.2 or
-later for Mage and Rogue bookings.
+later for Mage and Rogue bookings, and 0.5 or later for crafting.
 
 ## Install
 
@@ -73,12 +73,38 @@ total for one booking:
   the item rank with your customer before trading.
 - **Rogue:** enter your current lockpicking skill and charge per lock.
   The customer can put their lockbox in the trade window's non-traded slot.
+- **Crafting (any class):** charge a fee per craft, excluding materials.
 
 Use **Invite** for summons and portals. For other services, click **Ready**
 to tell the first customer to trade without sending a party invitation.
 Perform all casts, trades and payments manually. Click **Done** to log the
 quoted price. Close the listing and clear pending bookings before switching
 services. Wyft remembers each service's price separately.
+
+## Crafting orders
+
+**Crafters:** Open your own in-game profession window and type `/wyft scan`.
+Repeat for each profession. In `/wyft craft` → **My recipes**, review your
+books. **Import open book** does the same thing as `/wyft scan`: it replaces
+that profession's saved recipes with learned names, including replacing any
+manual entries. Reimport when you learn new recipes. If the game doesn't
+provide recipe data, select a profession, type a recipe and click **Add recipe**.
+Use **Remove** for individual entries or **Unlist profession** to hide a whole
+book. Saved books are per character. Only books marked **+** are included when
+you click **Back**, set your meeting point and fee, and click **Post Crafting**.
+One fee applies to all your published recipes. Close the listing to make changes.
+
+**Buyers:** Choose **Browse → Crafting**, search by profession or character,
+and click the crafter or **Recipes**. Select a profession, type part of a
+recipe name and click **Search**. Use **Whisper** to confirm materials and
+details. **Request** sends the selected recipe to that crafter's queue for
+one craft. The crafter clicks **Ready**, then **Done** after the actual trade.
+The buyer supplies materials. Wyft does not hold items or gold, verify recipe
+ownership, or perform the trade. Requests are direct, not public or offline orders.
+
+Only profession names appear in the public listing. Searches and results travel
+by addon whisper, three names per page. Search terms go to the selected crafter.
+Recipe names use the crafter's client language; names over 70 bytes are skipped.
 
 ## First live test
 
@@ -108,7 +134,7 @@ services. Wyft remembers each service's price separately.
   `/wyft minimap hide` or `/wyft minimap show` to change visibility.
 - `/wyft offer` or `/wyft drive` opens the provider queue. `/wyft stop` withdraws the listing
   without dropping current riders. Changing zones also withdraws it.
-- `/wyft add Name` adds someone who whispered you manually to your active
+- `/wyft add Name` adds someone who whispered you manually to your non-crafting
   queue. They don't need Wyft. Manual entries stay until you remove them
   or reload. Use `/invite Name` if the client blocks the invite button.
 - `/wyft cancel` cancels your request.

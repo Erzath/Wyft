@@ -10,11 +10,13 @@ local network, summary, detail, feedback, previous, following, counter, cancel
 local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
 local offerButtons, offerLabel = {}, nil
+local library, booksButton
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
     food="INV_Misc_Food_73CinnamonRoll", water="INV_Drink_18",
     combo="INV_Misc_Food_01", lock="Spell_Nature_MoonKey",
+    craft="Trade_BlackSmithing",
 }
 
 local function fill(parent, r, g, b, a)
@@ -480,7 +482,160 @@ local function makePicker()
     return f
 end
 
+local function makeLibrary()
+    local f = CreateFrame("Frame",nil,win)
+    f:SetPoint("TOPLEFT",12,-74)
+    f:SetSize(666,516)
+    f:SetFrameLevel(win:GetFrameLevel()+20)
+    f:EnableMouse(true)
+    fill(f,0.045,0.065,0.08,1)
+    f:Hide()
+    local title = label(f,16,11,380,"GameFontNormalLarge")
+    local query = input(16,335,"Recipe name",70,"",nil,f)
+    local status = label(f,16,175,635)
+    local hint = label(f,16,204,635,"GameFontHighlightSmall")
+    local count = label(f,270,391,130)
+    count:SetJustifyH("CENTER")
+    local note = label(f,16,432,635,"GameFontHighlightSmall")
+    local choices,lines = {},{}
+    local seller,code,index,term,message
+    local function close()
+        query:ClearFocus()
+        W.catalog = nil
+        f:Hide()
+        reset()
+    end
+    f:SetScript("OnHide",function() W.catalog=nil; query:ClearFocus() end)
+    button(f,552,6,99,"Back",close)
+    local function load(n)
+        index, message = n,nil
+        if seller then W.askRecipes(seller,code,index,term) end
+        f:update()
+    end
+    local function find()
+        term = query:GetText():match("^%s*(.-)%s*$")
+        query:ClearFocus()
+        load(1)
+    end
+    query:SetScript("OnEnterPressed",find)
+    button(f,360,135,105,"Search",find)
+    local add = button(f,471,135,180,"Add recipe",function()
+        local name = query:GetText():match("^%s*(.-)%s*$")
+        if not W.editRecipe(code,name) then
+            message = "Enter a recipe name (1-70 bytes, without | or control characters)."
+            f:update()
+            return
+        end
+        find()
+    end)
+    local scan = button(f,387,6,158,"Import open book",function()
+        local imported
+        imported,message = W.importProfession()
+        if imported then
+            code,index,term = imported,1,""
+            query:SetText("")
+        end
+        f:update()
+    end)
+    local publish = button(f,16,468,193,"",function()
+        local book = WyftDB.books[code]
+        if book and not W.driver then book.listed = not book.listed end
+        message = nil
+        f:update()
+    end)
+    local summaryText = label(f,222,474,428,"GameFontHighlightSmall")
+    local prev = button(f,145,385,120,"Prev page",function() load(index-1) end)
+    local more = button(f,405,385,120,"Next page",function() load(index+1) end)
+    local whisper = button(f,16,468,160,"Whisper",function()
+        if ChatFrame_SendTell then ChatFrame_SendTell(seller.name)
+        else W.notice("Whisper with /w " .. seller.name .. " followed by your message.") end
+    end)
+    for i=1,#W.professionOrder do
+        local id = W.professionOrder:sub(i,i)
+        local b = button(f,16+((i-1)%3)*213,33+math.floor((i-1)/3)*28,209,"",function()
+            code,term = id,""
+            query:SetText("")
+            load(1)
+        end)
+        b.wyftSelected = true
+        choices[id] = b
+    end
+    for i=1,3 do
+        local line = {text=label(f,20,243+(i-1)*46,490)}
+        line.action = button(f,517,236+(i-1)*46,130,"",function()
+            if not line.name then return end
+            if seller then
+                W.book(seller,code,line.name)
+                if W.ride then close() else status:SetText(W.message) end
+            else
+                W.editRecipe(code,line.name,true)
+                load(index)
+            end
+        end)
+        lines[i] = line
+    end
+    function f:update()
+        local remote = seller ~= nil
+        local book = WyftDB.books[code]
+        local names,pages = {},1
+        local pending = false
+        if remote then
+            local req = W.catalog
+            if not req then return end
+            pending = not req.names and not req.error
+            names,pages,index = req.names or {},req.pages or 1,req.page
+            message = req.error or (pending and "Waiting for the crafter..." or nil)
+        else
+            names,pages = W.recipePage(code,term,index)
+            index = math.min(index,pages)
+        end
+        title:SetText(remote and seller.name .. "  /  " .. W.money(seller.fare) .. " per craft" or "My professions")
+        for id,b in pairs(choices) do
+            local saved = WyftDB.books[id]
+            b:SetShown(not remote or seller.spec:find(id,1,true) ~= nil)
+            b:SetEnabled(id ~= code)
+            style.caption(b,W.professions[id] .. (not remote and saved and saved.listed and next(saved.recipes) and " +" or ""))
+        end
+        scan:SetShown(not remote)
+        add:SetShown(not remote)
+        publish:SetShown(not remote)
+        publish:SetEnabled(book ~= nil and next(book.recipes) ~= nil)
+        style.caption(publish,book and book.listed and next(book.recipes) and "Unlist profession" or "List profession")
+        whisper:SetShown(remote)
+        local listed = W.publishedBooks()
+        summaryText:SetText(remote and ("Meet: " .. seller.zone .. " " .. seller.spot)
+            or ("Listed (+): " .. (listed ~= "" and W.professionNames(listed) or "None")))
+        status:SetText(message or (W.professions[code] .. (names[1] and "  /  Recipes" or "  /  No matching recipes")))
+        hint:SetText(remote and "Request one craft. Bring materials and confirm details with the crafter."
+            or "Open your profession and import it, or type a recipe above and click Add recipe.")
+        note:SetText(remote and "The fee covers one craft, not materials. Agree on the trade before handing over items."
+            or "Import replaces that profession's recipes. Back returns to Offer; Post Crafting publishes all + books.")
+        count:SetText(index .. " / " .. pages)
+        prev:SetEnabled(not pending and index>1)
+        more:SetEnabled(not pending and index<pages)
+        for i,line in ipairs(lines) do
+            line.name = names[i]
+            line.text:SetText(line.name or "")
+            line.action:SetShown(line.name ~= nil)
+            style.caption(line.action,remote and "Request" or "Remove")
+        end
+    end
+    function f:open(row,initial)
+        locationMenu:Hide()
+        search:ClearFocus()
+        price:ClearFocus()
+        seller,term = row,""
+        local spec = row and row.spec or W.publishedBooks()
+        code = initial or (spec ~= "" and spec:sub(1,1) or "a")
+        query:SetText("")
+        self:Show()
+        load(1)
+    end
+    return f
+end
+
 local function show(tab)
+    library:Hide()
     locationMenu:Hide()
     picker:Hide()
     if tab == "Settings" or (options.theme == "match" and not win:IsShown()) then
@@ -517,7 +672,8 @@ local function action(row, n)
         return W.notice("The list changed. Check the row and click again.")
     end
     if not item then return end
-    if panel == "Ride" then W.book(item)
+    if panel == "Ride" then
+        if item.service == "craft" then library:open(item) else W.book(item) end
     elseif panel == "Drive" then
         if n == 1 then W.invite(item) else W.resolve(item, n == 2) end
     end
@@ -540,12 +696,19 @@ local function makeRow()
         b:SetScript("OnMouseDown", remember)
     end
     r:EnableMouse(true)
+    r:SetScript("OnMouseDown",remember)
+    r:SetScript("OnMouseUp",function(_,mouse)
+        if mouse == "LeftButton" and panel == "Ride" and r.item and r.item.service == "craft"
+            and r:IsMouseOver() and r.book:IsEnabled() then action(r,1) end
+        r.pressed = nil
+    end)
     r:SetScript("OnEnter", function()
         if not r.item then return end
         GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
         GameTooltip:SetText(r.item.name)
         GameTooltip:AddLine(r.place, 1, 1, 1, true)
         if panel == "Ride" then
+            if r.item.service == "craft" then GameTooltip:AddLine("Click to browse recipes. Fee excludes materials.") end
             GameTooltip:AddLine(options.fastest and "Queue first, then price. Ties shuffled." or "Price first, then queue. Ties shuffled.")
         end
         GameTooltip:Show()
@@ -595,7 +758,7 @@ local function drawRow(r, item, index)
     local title, sub, fare
     if drive then
         r.place = W.location(item.row)
-        title = "#" .. index .. "   " .. item.name
+        title = "#" .. index .. "   " .. item.name .. (item.row.recipe and "  /  " .. item.row.recipe or "")
         local group = W.services[item.row.service].group
         style.caption(r.invite,group and "Invite" or "Ready")
         local status = group and "Invite requested" or "Ready to trade"
@@ -606,7 +769,9 @@ local function drawRow(r, item, index)
         r.place = W.location(item)
         title = r.place
         sub = item.name .. "   /   " .. (item.waiting == 0 and "No queue" or item.waiting .. " waiting")
+        if item.service == "craft" then sub = sub .. "   /   Fee per craft" end
         fare = item.fare
+        style.caption(r.book,item.service == "craft" and "Recipes" or "Book")
         r.book:SetEnabled(not W.ride and not W.driver and #W.queue == 0)
     else
         r.place = item.place
@@ -626,16 +791,20 @@ local function refreshOffer(d, ride)
     local info = W.services[offering]
     local editable = not d and #W.queue == 0 and not ride
     local accent = style.flat and style.accent or gold
-    local supported = next(offerButtons) ~= nil
+    local crafting = offering == "craft"
+    local published = crafting and W.publishedBooks()
     offerLabel:SetText(info and "Service:" or "Choose service:")
-    offerLabel:SetShown(supported)
+    offerLabel:Show()
     for id,b in pairs(offerButtons) do
         b.wyftSelected = id == offering
         b:SetEnabled(editable and id ~= offering)
     end
     local caption = info and "Post " .. info.name or "Choose service"
     style.caption(toggle,d and "Close listing" or caption)
-    toggle:SetEnabled(d ~= nil or (editable and info ~= nil))
+    toggle:SetEnabled(d ~= nil or (editable and info ~= nil and published ~= ""))
+    booksButton:SetShown(crafting)
+    booksButton:SetEnabled(editable)
+    price.hint:SetText(crafting and "Fee per craft (gold)" or "Total gold (0 = free)")
     meeting:SetShown(info ~= nil)
     meeting.title:SetShown(info ~= nil)
     meeting:SetEnabled(editable)
@@ -653,10 +822,13 @@ local function refreshOffer(d, ride)
         summary:SetText(ride and "You have an active booking." or "Listing closed. Finish your queue before posting again.")
         detail:SetText(ride and "Finish or cancel your booking on Browse first." or "Use Done to complete or X to decline each request.")
     elseif not info then
-        summary:SetText(supported and "Choose a service above to create a listing." or "Only Warlocks, Mages and Rogues can list services.")
-        detail:SetText(supported and "Only services available to your class are shown." or "Use Browse to book a service.")
+        summary:SetText("Choose a service above to create a listing.")
+        detail:SetText("Any class can list crafting professions. Class services are shown when available.")
+    elseif crafting and published == "" then
+        summary:SetText("Open My recipes to add your professions.")
+        detail:SetText("Import learned recipes from an open profession window or add recipes manually.")
     else
-        local draft = {service=offering, spec=spec:GetText(), zone=meetingZone or GetRealZoneText() or "", spot=landmark}
+        local draft = {service=offering, spec=published or spec:GetText(), zone=meetingZone or GetRealZoneText() or "", spot=landmark}
         local fare = W.price(price:GetText())
         if W.validSpec(offering, draft.spec) and fare then
             summary:SetText(color(accent,"Preview: " .. W.location(draft) .. "   /   " .. W.money(fare)))
@@ -664,7 +836,8 @@ local function refreshOffer(d, ride)
             summary:SetText(color(accent, "Selected: " .. info.name) .. "   /   " .. draft.zone ..
                 (landmark == "" and "" or " - " .. landmark))
         end
-        detail:SetText(offering == "lock" and "Enter your lockpicking skill and the price for opening one lock."
+        detail:SetText(crafting and "One fee per craft across all listed professions. Customers supply materials."
+            or offering == "lock" and "Enter your lockpicking skill and the price for opening one lock."
             or "Check the service and total price before posting. Enter 0 for a free service.")
     end
 end
@@ -676,6 +849,7 @@ function W.refresh(paging)
         color(gold, W.adFailed and "Send failed" or "Joining channel..."))
     if not W.dirty then return end
     W.dirty = false
+    if library:IsShown() then library:update(); return end
     local ride, d = W.ride, W.driver
     for id,b in pairs(categories) do
         b:SetShown(panel == "Ride")
@@ -706,7 +880,9 @@ function W.refresh(paging)
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
-        detail:SetText(ride and W.location(ride.row) or "Price covers the listed service or bundle. Meet and pay the provider in game.")
+        detail:SetText(ride and W.location(ride.row) or filter == "craft" and
+            "Search by profession or crafter. Click Recipes to search their book and request a craft."
+            or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
         refreshOffer(d,ride)
@@ -722,8 +898,10 @@ function W.refresh(paging)
             heading, hint = "Your ledger is empty", "Completed bookings will be recorded here."
         elseif panel == "Drive" then
             heading = d and "No customers waiting" or "No active listing"
-            hint = d and "New requests will appear here." or (offering and "Review your details and click Post " .. W.services[offering].name .. "."
-                or (next(offerButtons) and "Choose your service at the top of the board." or "Visit Browse to find a service."))
+            hint = d and "New requests will appear here." or
+                (offering == "craft" and W.publishedBooks() == "" and "Choose My recipes to build your crafting catalog."
+                or offering and "Review your details and click Post " .. W.services[offering].name .. "."
+                or "Choose your service at the top of the board.")
         elseif filter or search:GetText() ~= "" or maximum:GetText() ~= "" then
             heading, hint = "No matching notices", "Try another service, location or price."
         end
@@ -741,7 +919,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.3 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.0 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
@@ -820,7 +998,7 @@ local function minimapButton()
     end
 end
 
-function W.init()
+local function makeWindow()
     WyftDB.display = WyftDB.display or {}
     options = WyftDB.display
     if options.classic then options.theme = "classic" end
@@ -871,17 +1049,20 @@ function W.init()
         tabs[name] = button(win, 18 + (i-1)*115, 46, 111, titleText, function() show(name) end)
         tabs[name].wyftSelected = true
     end
+end
+
+local function makeControls()
     categories.all = button(win, 18, 79, 60, "All", function() choose(nil) end)
     categories.all.wyftSelected = true
     offerLabel = label(win,22,85,135,"GameFontNormal")
     local offerX = 160
     for i, id in ipairs(W.categories) do
         local info = W.services[id]
-        categories[id] = button(win, 79 + (i-1)*99, 79, 98, info.name, function() choose(id) end)
+        categories[id] = button(win, 79 + (i-1)*85, 79, 84, info.name, function() choose(id) end)
         categories[id].wyftSelected = true
         if W.canOffer(id) then
-            offerButtons[id] = button(win, offerX, 79, 122, info.name, function() chooseOffer(id) end)
-            offerX = offerX + 127
+            offerButtons[id] = button(win, offerX, 79, 99, info.name, function() chooseOffer(id) end)
+            offerX = offerX + 103
         end
     end
     local function openLocation() locationMenu:open() end
@@ -901,14 +1082,20 @@ function W.init()
     meeting.title = label(win,22,119,148,"GameFontNormalSmall")
     meeting.title:SetText("Meeting point")
     spec = input(178, 145, "", 48, "", preview)
+    booksButton = button(win,178,135,145,"My recipes",function() library:open() end)
     price = input(332, 134, "Total gold (0 = free)", 8, "", preview)
     toggle = button(win, 482, 135, 188, "Choose service", function()
         if locationMenu:IsShown() then return W.notice("Choose a location or cancel the picker first.") end
         if W.driver then W.stop() else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel}}
+    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,booksButton}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
+end
+
+function W.init()
+    makeWindow()
+    makeControls()
     summary = label(win, 22, 166, 535)
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
@@ -929,6 +1116,7 @@ function W.init()
     settings = makeSettings()
     picker = makePicker()
     locationMenu = makeLocationMenu()
+    library = makeLibrary()
     makeGrip()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
@@ -936,6 +1124,13 @@ function W.init()
         if cmd == "minimap" then
             if launcher then launcher(arg == "" and "show" or arg:lower()); reset() end
         elseif cmd == "config" or cmd == "options" then show("Settings")
+        elseif cmd == "scan" then
+            local _,message = W.importProfession()
+            W.notice(message)
+            W.refresh()
+        elseif cmd == "craft" then
+            show("Drive")
+            chooseOffer("craft")
         elseif cmd == "add" then W.add(arg); show("Drive")
         elseif cmd == "drive" or cmd == "offer" then show("Drive")
         elseif cmd == "history" then show("History")
