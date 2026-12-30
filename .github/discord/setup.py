@@ -1,7 +1,10 @@
 """One-time Wyft server setup. Run locally with Python 3.10+."""
 
+import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 import time
 import webbrowser
@@ -14,6 +17,13 @@ from urllib.request import Request, urlopen
 VIEW, SEND, HISTORY = 1 << 10, 1 << 11, 1 << 16
 POST = SEND | (1 << 35) | (1 << 36) | (1 << 38)
 PERMISSIONS = VIEW | POST | HISTORY | (1 << 4) | (1 << 28)  # Manage Channels and Roles
+MANAGE_WEBHOOKS = 1 << 29
+FEEDS = {
+    "github-commits": ["push", "commit_comment"],
+    "github-issues": ["issues", "issue_comment"],
+    "pull-requests": ["pull_request", "pull_request_review", "pull_request_review_comment"],
+    "releases": ["release"],
+}
 ROLES = {
     "Founder": 0xF1C453, "Developer": 0x41D4B6, "Moderator": 0xEF6262,
     "Alpha Tester": 0xF28842, "Warlock": 0x9482C9, "Mage": 0x69CCF0,
@@ -44,7 +54,7 @@ class Discord:
                     time.sleep(float(json.load(error)["retry_after"]) + 0.2)
                     continue
                 reason = {401: "Check the application bot token.",
-                          403: "Check the bot's server permissions and role position."}
+                          403: "Check the bot's role and permissions, including Manage Webhooks for --github."}
                 raise RuntimeError(f"Discord HTTP {error.code} on {route}. "
                                    + reason.get(error.code, "Check the server and try again.")) from None
         raise RuntimeError("Discord is busy. Run setup again later.")
@@ -54,7 +64,70 @@ def overwrite(target, allow=0, deny=0, member=False):
     return {"id": target, "type": int(member), "allow": str(allow), "deny": str(deny)}
 
 
-def setup(api, guild, bot_id):
+def github_client():
+    """Use the same local github.com login as git push, never the Discord token."""
+    try:
+        result = subprocess.run(
+            ["git", "credential", "fill"], capture_output=True, text=True,
+            input="protocol=https\nhost=github.com\nusername=Erzath\n\n",
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"},
+        )
+    except FileNotFoundError:
+        raise RuntimeError("Git is required for --github.") from None
+    token = next((s[9:] for s in result.stdout.splitlines() if s.startswith("password=")), "")
+    if result.returncode or not token:
+        raise RuntimeError("Sign in to GitHub as Erzath with Git Credential Manager first.")
+
+    def hooks(payload=None, page=1):
+        url = "https://api.github.com/repos/Erzath/Wyft/hooks"
+        if payload is None:
+            url += f"?per_page=100&page={page}"
+        headers = {"Authorization": "Bearer " + token, "User-Agent": "Wyft-Discord-setup",
+                   "Content-Type": "application/json"}
+        body = json.dumps(payload).encode() if payload else None
+        try:
+            with urlopen(Request(url, body, headers), timeout=20) as response:
+                return json.load(response)
+        except HTTPError as error:
+            raise RuntimeError(f"GitHub HTTP {error.code}. Check webhook access for Erzath/Wyft.") from None
+
+    return hooks
+
+
+def connect_feeds(api, hooks, targets, bot_id):
+    # Discord webhook URLs are secrets. Only compare them in memory.
+    existing = []
+    page = 1
+    while True:
+        batch = hooks(page=page)
+        existing.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+    for name, events in FEEDS.items():
+        channel = targets[name]
+        route = f"/channels/{channel}/webhooks"
+        label = "Wyft GitHub - " + name
+        found = [w for w in api(route) if w.get("name") == label and w["type"] == 1]
+        if len(found) > 1 or (found and (found[0].get("user") or {}).get("id") != bot_id):
+            raise RuntimeError(f"Review the existing webhook named {label} in Discord before retrying.")
+        webhook = found[0] if found else api(route, {"name": label})
+        if not webhook.get("token"):
+            raise RuntimeError(f"Discord did not return an incoming webhook token for #{name}.")
+        endpoint = f"https://discord.com/api/webhooks/{webhook['id']}/{webhook['token']}/github"
+        linked = next((h for h in existing if h.get("config", {}).get("url") == endpoint), None)
+        if linked:
+            if not linked["active"] or set(linked["events"]) != set(events):
+                print(f"Review the disabled or customized GitHub webhook for #{name}; left unchanged.")
+            else:
+                print("Already connected:", "#" + name)
+            continue
+        hooks({"name": "web", "active": True, "events": events,
+               "config": {"url": endpoint, "content_type": "json", "insecure_ssl": "0"}})
+        print("Connected:", "#" + name, ", ".join(events))
+
+
+def setup(api, guild, bot_id, hooks=None):
     root = "/guilds/" + guild["id"]
     guide = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
     welcome, playtest, help_text = [
@@ -110,10 +183,16 @@ def setup(api, guild, bot_id):
     workshop, _ = make("Workshop", 4)
     private, _ = make("Staff", 4, permissions=staff)
     start = make("start-here", 0, info, readonly)
-    make("releases", 0, info, readonly)
+    releases, _ = make("releases", 0, info, readonly)
     make("general", 0, tavern)
     play = make("playtesting", 0, tavern)
     make("staff", 0, private, staff)
+    if hooks:
+        development, _ = make("Development", 4, permissions=readonly)
+        targets = {name: make(name, 0, development, readonly)[0]
+                   for name in FEEDS if name != "releases"}
+        targets["releases"] = releases
+        connect_feeds(api, hooks, targets, bot_id)
 
     def post(target, text):
         channel, created = target
@@ -140,6 +219,10 @@ def setup(api, guild, bot_id):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--github", action="store_true",
+                        help="Connect Erzath/Wyft webhooks using your local GitHub login.")
+    args = parser.parse_args()
     if not sys.stdin.isatty():
         raise RuntimeError("Run interactively in a local terminal.")
     print("Wyft setup | Use a new Discord application dedicated to this server.")
@@ -150,8 +233,9 @@ def main():
     bot = api("/users/@me")
     if not bot.get("bot"):
         raise RuntimeError("A Discord application bot is required.")
+    permissions = PERMISSIONS | (MANAGE_WEBHOOKS if args.github else 0)
     url = (f"https://discord.com/oauth2/authorize?client_id={bot['id']}"
-           f"&scope=bot&permissions={PERMISSIONS}&integration_type=0")
+           f"&scope=bot&permissions={permissions}&integration_type=0")
     servers = api("/users/@me/guilds")
     if not servers:
         print("Authorize the bot for the new Wyft server in your browser:\n" + url)
@@ -168,8 +252,11 @@ def main():
     server = servers[int(selection)-1]
     print("Creates missing channels and roles. Existing Founder, Developer and Moderator")
     print("roles will have access to new staff channels; Founder and Developer can publish.")
+    if args.github:
+        print("Also connects public Erzath/Wyft events using your local GitHub login.")
+        print("If already installed, grant the bot Manage Webhooks in Server Settings > Roles.")
     if input(f"Type WYFT to set up {server['name']} ({server['id']}): ").strip() == "WYFT":
-        setup(api, server, bot["id"])
+        setup(api, server, bot["id"], github_client() if args.github else None)
 
 
 if __name__ == "__main__":

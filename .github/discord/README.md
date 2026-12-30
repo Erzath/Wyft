@@ -107,13 +107,42 @@ For visual issues: theme, font, window scale and other UI addons:
 Optional: Lua error or screenshot with names and private chat removed.
 ```
 
-## Optional release notifications
+## GitHub notifications
 
-Create a webhook for `#releases` in **Server Settings → Integrations → Webhooks**.
-In [GitHub webhook settings](https://github.com/Erzath/Wyft/settings/hooks),
-choose **Add webhook**, paste the Discord webhook URL with `/github` appended,
-select `application/json`, then **Let me select individual events → Releases**
-only. Keep the webhook URL private; only the server invite belongs on public pages.
+Run from the repository root on the maintainer's computer:
+
+```powershell
+py .github/discord/setup.py --github
+```
+
+Use the same Discord setup bot. If it is still in the server, grant its role
+**Manage Webhooks** under Server Settings → Roles before running. If it was
+removed, the script opens a new authorization link with that permission.
+The script uses the local Git Credential Manager login for `Erzath` to add
+repository webhooks to `Erzath/Wyft`. It does not need a running bot afterward.
+
+| Discord channel | GitHub events |
+| --- | --- |
+| `#github-commits` | Pushes (including commit summaries), commit comments |
+| `#github-issues` | Issues and conversation comments, including PR conversation comments |
+| `#pull-requests` | Pull requests, reviews and inline review comments |
+| `#releases` | Releases |
+
+The first three channels are created under **Development**. The script also
+runs normal setup, reusing existing channels and its own named webhooks. It
+doesn't change manually configured hooks. Use one method per feed to avoid
+duplicate notifications. Only future events appear.
+
+To check delivery, open [GitHub webhooks](https://github.com/Erzath/Wyft/settings/hooks)
+and inspect **Recent Deliveries** for the relevant event. A successful response
+is HTTP 2xx. An initial ping may not produce a channel message.
+
+**Manual alternative:** In Discord, open **Server Settings → Integrations →
+Webhooks**, create a webhook in the destination channel and copy its URL.
+In GitHub webhook settings choose **Add webhook**, paste the URL with `/github`
+appended, select `application/json`, and choose **Let me select individual
+events**. Tick the relevant events above. Repeat for each channel or select
+all the listed events for a single feed. Keep webhook URLs private.
 
 [Community setup](https://support.discord.com/hc/en-us/articles/360047132851) ·
 [Invites](https://support.discord.com/hc/en-us/articles/208866998) ·
