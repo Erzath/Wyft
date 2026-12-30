@@ -1,4 +1,4 @@
-# Wyft 0.4.1 alpha
+# Wyft 0.4.2 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -36,8 +36,13 @@ Changes apply immediately and are saved per character.
   in Modern and Match UI. Use Auto to follow the active palette.
 - No other addon is required. Fonts from LibSharedMedia are loaded from
   enabled addons, not bundled with Wyft. Wyft never changes their settings.
-- Adjust the window from 75% to 120%, limited by your screen size. Drag the
-  frame wherever you like, then choose **Movable** to lock it in place.
+- Drag the lower-right corner to scale the board from 50% up to the largest
+  size that fits your screen. Right-click the grip for 100%. Options also
+  has 5% steps. Switch **Movable** to **Locked** to prevent dragging.
+- Under **New customer sound**, click the sound name to cycle through Map
+  ping (default), Whisper, Ready check, Quest log and Muted. **Test** plays
+  a preview using the game's sound effects volume. Only new incoming
+  bookings trigger the alert, not manual additions or queue updates.
 - Switch between eight compact rows and six taller rows, toggle service icons
   and choose whether to sort by price or queue length first.
 - Show, hide or reset the minimap button. **Center window** returns the board

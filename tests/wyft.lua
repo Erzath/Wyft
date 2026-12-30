@@ -48,7 +48,7 @@ function widget:StartMoving() self.dragging = true end
 function widget:StopMovingOrSizing() self.dragging = false end
 
 local function client(name, class, saved, fonts, profile)
-    local w, objects = {}, {}
+    local w, objects = {sounds={}}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
         GetNormalizedRealmName=function() return "Realm" end, UnitName=function() return name end,
@@ -67,16 +67,18 @@ local function client(name, class, saved, fonts, profile)
                 Fetch=function(_,kind,key) return fonts[key] end,
             }
         end},
-        UIParent={GetWidth=function() return 1920 end,GetHeight=function() return 1080 end,IsShown=function() return true end},
+        PlaySound=function(kit,channel) assert(channel=="SFX"); table.insert(w.sounds,kit) end,
+        UIParent={GetEffectiveScale=function() return 0.5 end,GetWidth=function() return 1920 end,GetHeight=function() return 1080 end,IsShown=function() return true end},
         Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
             GetWidth=function() return 140 end, GetHeight=function() return 140 end,
             GetCenter=function() return 300,200 end, GetEffectiveScale=function() return 0.5 end},
-        GameTooltip={Hide=noop}, GetCursorPosition=function() return 150,140 end,
+        GameTooltip={Hide=noop}, GetCursorPosition=function() return w.px or 150,w.py or 140 end,
         CreateFrame=function(...)
             local o = frame(...)
             if select(1,...)=="EditBox" then w.edit=o end
             if o.name == "WyftMinimapButton" then w.button = o end
             if o.name == "WyftWindow" then w.window = o end
+            if o.name == "WyftResizeGrip" then w.grip = o end
             objects[#objects+1] = o
             return o
         end,
@@ -179,9 +181,22 @@ a.click("Book")
 packets[2]=packets[1] -- duplicate request
 deliver()
 assert(#driver.queue==1 and a.ride.status=="Queue #1")
+assert(#driver.sounds==1 and driver.sounds[1]==3175 and #a.sounds==0)
+driver.open("config")
+driver.click("Map ping")
+driver.click("Test")
+assert(driver.sounds[2]==3081)
+driver.open("offer")
 b.click("Book")
 deliver()
 assert(b.ride.status=="Queue #2")
+assert(#driver.sounds==3 and driver.sounds[3]==3081)
+driver.open("config")
+driver.click("Whisper")
+driver.click("Ready check")
+driver.click("Quest log")
+assert(not pcall(driver.click,"Test"))
+driver.open("offer")
 a.event(nil,"CHAT_MSG_ADDON","WYFT1","F|"..a.ride.id,"WHISPER","Other")
 assert(a.ride and #a.db.history==0)
 a.click("Cancel")
@@ -203,12 +218,15 @@ a.click("Book")
 deliver()
 for i=1,5 do now=now+20; a.tick(); driver.tick(); deliver() end
 assert(a.ride and #driver.queue==1)
+assert(#driver.sounds==3)
+driver.open("config")
+driver.click("Muted")
 now=now+76
 driver.tick()
 deliver()
 assert(not a.ride and #driver.queue==0)
 driver.open("add Manual")
-assert(driver.queue[1].manual)
+assert(driver.queue[1].manual and #driver.sounds==3)
 driver.zone="Durotar"
 driver.tick()
 deliver()
@@ -325,6 +343,21 @@ assert(not a.offers["outside-realm"])
 -- An existing character can customize the board without losing service data.
 local ledger = {history={}, prices={food="1.25"}, total=125, completed=1}
 local custom = client("Custom","MAGE",ledger)
+local grip = custom.grip
+grip.scripts.OnMouseDown(grip,"LeftButton")
+custom.px,custom.py = 150+172.5,140-150.25
+grip.scripts.OnUpdate()
+assert(custom.window:GetScale()==1.5)
+custom.px = 4000
+grip.scripts.OnUpdate()
+assert(custom.window:GetScale()==1.79)
+custom.px = -4000
+grip.scripts.OnUpdate()
+assert(custom.window:GetScale()==0.5)
+grip.scripts.OnMouseUp(grip)
+assert(not grip.scripts.OnUpdate)
+grip.scripts.OnMouseDown(grip,"RightButton")
+assert(custom.window:GetScale()==1)
 custom.window.scripts.OnDragStart()
 custom.window.scripts.OnDragStop()
 assert(ledger.display.x==20 and ledger.display.y==-10)

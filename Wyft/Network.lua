@@ -145,12 +145,32 @@ function W.invite(q)
     W.notice("Invite requested for " .. q.name .. ". Check your party before casting.")
 end
 
+local alerts = {
+    {name="Map ping", kit=3175}, {name="Whisper", kit=3081},
+    {name="Ready check", kit=8960}, {name="Quest log", kit=875},
+    {name="Muted"},
+}
+
+function W.customerAlert(cycle, play)
+    local prefs = WyftDB.display
+    local index = prefs.alert or 1
+    if not alerts[index] then index = 1 end
+    if cycle then
+        index = index % #alerts + 1
+        prefs.alert = index
+    end
+    local alert = alerts[index]
+    if play and alert.kit and PlaySound then pcall(PlaySound, alert.kit, "SFX") end
+    return alert.name, alert.kit ~= nil
+end
+
 local function enqueue(name, id, manual)
     if not W.driver or #queue >= W.capacity or key(name) == me then return false end
     for _, q in ipairs(queue) do if key(q.name) == key(name) then return false end end
     queue[#queue+1] = {name=name, id=id, row=W.driver, manual=manual, expires=GetTime()+75}
     reply(#queue)
     W.notice(name .. " joined your queue (#" .. #queue .. ").")
+    if not manual then W.customerAlert(false, true) end
     return true
 end
 

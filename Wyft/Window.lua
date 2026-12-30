@@ -63,13 +63,60 @@ local function ink(text, value, secondary)
     text:SetText(color(shade, value))
 end
 
+local function maxScale()
+    return math.floor(100 * math.min(UIParent:GetWidth()/690, UIParent:GetHeight()/601))
+end
+
 local function placeWindow()
-    local scale = options.scale or 100
-    -- Keep the bottom controls reachable even on a small UI canvas.
-    local fit = math.min(UIParent:GetWidth()/690, UIParent:GetHeight()/601)
-    win:SetScale(math.min(fit, scale/100))
+    win:SetScale(math.min(maxScale(), math.max(50, options.scale or 100))/100)
     win:ClearAllPoints()
     win:SetPoint("CENTER", UIParent, "CENTER", options.x or 0, options.y or 0)
+end
+
+local function makeGrip()
+    local grip = CreateFrame("Button", "WyftResizeGrip", win)
+    grip:SetSize(22,22)
+    grip:SetPoint("BOTTOMRIGHT", -1, 1)
+    grip:SetFrameLevel(win:GetFrameLevel()+10)
+    local icon = artwork(grip,0,0,22)
+    icon:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetScript("OnEnter",function(self)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText("Drag to resize / Right-click for 100%")
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    local function stop(self) self:SetScript("OnUpdate",nil) end
+    grip:SetScript("OnMouseUp",stop)
+    grip:SetScript("OnHide",stop)
+    grip:SetScript("OnMouseDown",function(self,mouse)
+        GameTooltip:Hide()
+        if mouse == "RightButton" then
+            options.scale = nil
+            placeWindow()
+            settings:refresh()
+            return
+        end
+        if mouse ~= "LeftButton" or options.locked then return end
+        local x,y = GetCursorPosition()
+        local cx,cy = win:GetCenter()
+        local scale = win:GetScale()
+        local left,top = (cx-345)*scale, (cy+300.5)*scale
+        self:SetScript("OnUpdate",function()
+            local px,py = GetCursorPosition()
+            local delta = ((px-x)*690 + (y-py)*601) / ((690^2+601^2)*UIParent:GetEffectiveScale())
+            local percent = math.min(maxScale(),math.max(50,math.floor((scale+delta)*100+0.5)))
+            if percent == options.scale then return end
+            local s = percent/100
+            options.scale = percent
+            -- Keep the opposite corner fixed until the screen edge clamps it.
+            options.x = (left-UIParent:GetWidth()/2)/s + 345
+            options.y = (top-UIParent:GetHeight()/2)/s - 300.5
+            placeWindow()
+            if settings:IsShown() then settings:refresh() end
+        end)
+    end)
 end
 
 local function rememberWindow()
@@ -142,7 +189,7 @@ local function makeSettings()
     end)
     local preview = label(f, 25, 172, 640)
     local function setting(i, title, help)
-        local y = 216 + (i-1)*55
+        local y = 211 + (i-1)*49
         local heading = label(f, 38, y+4, 365)
         local hint = label(f, 38, y+23, 365, "GameFontHighlightSmall")
         if i > 1 then
@@ -156,10 +203,11 @@ local function makeSettings()
             ink(hint, help, true)
         end, y+7
     end
-    local scaleText, y = setting(1, "Window size", "Adjust the board in steps of 5%.")
+    local scaleText, y = setting(1, "Window size", "Drag the lower-right corner or adjust by 5%.")
     local function resize(delta)
-        options.scale = math.min(120, math.max(75, (options.scale or 100)+delta))
-        applyOptions()
+        options.scale = math.min(maxScale(), math.max(50, math.floor(win:GetScale()*100+0.5)+delta))
+        placeWindow()
+        f:refresh()
     end
     local smaller = button(f, 430, y, 50, "-", function() resize(-5) end)
     local scaleValue = label(f, 484, y+6, 108)
@@ -189,6 +237,12 @@ local function makeSettings()
     option(6, "Minimap button", "Right-click the button to offer a service.",
         function() return WyftDB.hideMinimap and "Button hidden" or "Button shown" end,
         function() WyftDB.hideMinimap = not WyftDB.hideMinimap end)
+    local alertText, alertY = setting(7,"New customer sound","Click to change the sound or mute it.")
+    local sound = button(f,430,alertY,131,"",function()
+        W.customerAlert(true)
+        f:refresh()
+    end)
+    local test = button(f,566,alertY,80,"Test",function() W.customerAlert(false,true) end)
     button(f, 363, 563, 145, "Center window", function()
         options.x, options.y = nil, nil
         placeWindow()
@@ -209,8 +263,12 @@ local function makeSettings()
         preview:SetText(style.flat and color(style.accent, "Preview") .. "   Stormwind Portal   /   2g 50s   /   3 waiting"
             or "Settings apply immediately to this character. Choose a typeface to preview installed fonts.")
         scaleText()
-        smaller:SetEnabled((options.scale or 100) > 75)
-        larger:SetEnabled((options.scale or 100) < 120 and win:GetScale() >= (options.scale or 100)/100 - 0.001)
+        alertText()
+        local name, audible = W.customerAlert()
+        style.caption(sound,name)
+        test:SetEnabled(audible)
+        smaller:SetEnabled(win:GetScale() > 0.5)
+        larger:SetEnabled(win:GetScale() < maxScale()/100)
         ink(scaleValue, math.floor(win:GetScale()*100+0.5) .. "%")
         for _,draw in pairs(entries) do draw() end
     end
@@ -563,7 +621,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.1 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.2 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
@@ -745,6 +803,7 @@ function W.init()
     SLASH_WYFT1 = "/wyft"
     settings = makeSettings()
     picker = makePicker()
+    makeGrip()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
         cmd = cmd:lower()
