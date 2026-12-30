@@ -1,4 +1,4 @@
-# Wyft 0.4.0 alpha
+# Wyft 0.4.1 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -51,8 +51,11 @@ Use `/wyft` to browse. Choose a category, set a maximum price if desired,
 and search the service, destination or meeting point. In **Lockpicking**,
 enter the skill your lock requires under **Min. skill**.
 
-Use `/wyft offer` to list one service at a time. Enter a nearby landmark;
-Wyft adds your current zone. The price is the total for one booking:
+Use `/wyft offer` and click the service you want to provide, even if your
+class has only one choice. Browse filters never select your offer. Enter a
+nearby landmark; Wyft adds your current zone. Check the preview, then click
+the named post button (for example, **Post Lockpicking**). The price is the
+total for one booking:
 
 - **Warlock:** one summon to your location.
 - **Mage portal:** enter the destination city. The listed zone is where
@@ -75,9 +78,10 @@ services. Wyft remembers each service's price separately.
    **Channel joined** on both. This indicates local channel membership, not
    confirmed delivery to other players. Wyft uses one temporary custom channel
    slot starting when you open it. If joining stalls, check for a free slot.
-2. On a Warlock, open `/wyft drive`. Enter a landmark and gold price (`1.50`
-   means 1g 50s; `0` is free). Check that you have the spell, a Soul Shard and
-   assistants ready. Click **Go online**. Closing the window keeps you listed.
+2. On a Warlock, open `/wyft offer` and select **Summon**. Enter a landmark
+   and gold price (`1.50` means 1g 50s; `0` is free). Check that you have
+   the spell, a Soul Shard and assistants ready, then click
+   **Post Summon**. Closing the window keeps you listed.
 3. On the rider, wait up to 20 seconds for an advertisement. Search by zone
    or landmark, optionally enter a maximum gold price, and click **Book**.
    Verify both screens show the same fare and queue position. Try cancelling

@@ -3,14 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wyft — Player services for WoW Forever</title>
+<link rel="icon" type="image/png" href="wyft.png">
 <meta name="description" content="Book Warlock summons, Mage portals, food and water, and Rogue lockpicking in WoW Forever.">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 85% 27%,#103735,transparent 45%),#091519;color:#edf9f6;font:17px/1.6 system-ui,sans-serif}
-main{max-width:1080px;margin:auto;padding:0 6vw}
+main{width:min(88%,1024px);margin:auto}
 header,footer,nav,.hero{display:flex;align-items:center;justify-content:space-between;gap:1.5rem}
 header,footer{padding:1.6rem 0;font-size:.95rem}
-header strong{letter-spacing:.2em;font-size:1.3rem}
+header strong{display:flex;align-items:center;gap:.7rem;letter-spacing:.2em;font-size:1.3rem}
 a,strong,small{color:#69eacf}
 a{text-underline-offset:.25em}
 .hero{padding:clamp(3rem,9vw,7rem) 0}
@@ -20,14 +21,14 @@ p,footer{color:#b4c9cc}
 p{max-width:48ch}
 .button{display:inline-block;background:#69eacf;color:#091519;padding:.75rem 1.25rem;border-radius:6px;text-decoration:none;font-weight:700;margin:.8rem 0}
 .button:hover{background:white}
-svg{width:34%;flex-shrink:0}
+.emblem{display:block;width:34%;max-width:340px;height:auto;aspect-ratio:1;object-fit:contain;flex:none;filter:drop-shadow(0 0 32px #34e2be25)}
 section{border-block:1px solid #2d494a;padding:2rem 0;display:grid;gap:2.2rem;grid-template-columns:1fr 1fr}
 h2{margin:0;font-size:1.35rem}
 code{color:#ffcf86}
-@media(max-width:700px){svg{display:none}section{grid-template-columns:1fr}footer{flex-wrap:wrap}nav{gap:1rem}}
+@media(max-width:800px){.emblem{display:none}section{grid-template-columns:1fr}footer{flex-wrap:wrap}nav{gap:1rem}header{flex-wrap:wrap}}
 </style>
 <main>
-  <header><strong>WYFT</strong><nav><a href="https://github.com/Erzath/Wyft">Source</a><a href="https://github.com/Erzath/Wyft/issues">Feedback</a></nav></header>
+  <header><strong><img src="wyft.png" width="36" height="36" alt="">WYFT</strong><nav><a href="https://github.com/Erzath/Wyft">Source</a><a href="https://github.com/Erzath/Wyft/issues">Feedback</a></nav></header>
   <div class="hero">
     <div>
       <small>WOW FOREVER &nbsp; / &nbsp; ALPHA</small>
@@ -38,16 +39,10 @@ code{color:#ffcf86}
         <a href="https://www.curseforge.com/wow/addons/wyft-summons-portals-more/preview">CurseForge preview</a>
       </nav>
     </div>
-    <svg viewBox="0 0 300 340" fill="none" stroke="#65edd2" aria-hidden="true">
-      <defs><radialGradient id="portal"><stop stop-color="#69eacf" stop-opacity="0"/><stop offset=".8" stop-color="#69eacf" stop-opacity=".16"/><stop offset="1" stop-color="#69eacf" stop-opacity=".65"/></radialGradient></defs>
-      <ellipse cx="150" cy="170" rx="106" ry="144" fill="url(#portal)" stroke-width="3"/>
-      <ellipse cx="150" cy="170" rx="119" ry="158" stroke-dasharray="2 9"/>
-      <path d="M78 120l44 110 28-66 28 66 44-110" stroke-width="12" stroke-linejoin="round"/>
-      <path d="M150 83l12 26-12 26-12-26zM25 145l8 25-8 25-8-25zM275 145l8 25-8 25-8-25z" fill="#ffcf86" stroke="none"/>
-    </svg>
+    <img class="emblem" src="wyft.png" width="512" height="512" alt="">
   </div>
   <section>
-    <div><h2>Test with a friend</h2><p>Install Wyft on two characters on the same faction and realm. The provider opens <code>/wyft offer</code> to list a service. The customer opens <code>/wyft</code> to book.</p><a href="https://github.com/Erzath/Wyft/blob/main/Wyft/README.md">Read the playtest guide →</a></div>
+    <div><h2>Test with a friend</h2><p>Install Wyft on two characters on the same faction and realm. Open <code>/wyft offer</code>, choose your service and set a price. Your friend can then use <code>/wyft</code> to book.</p><a href="https://github.com/Erzath/Wyft/blob/main/Wyft/README.md">Read the playtest guide →</a></div>
     <div><h2>Check the ranking yourself</h2><p>Choose lowest fare or shortest queue first. Exact ties are shuffled on your client. Character names and developer status have no weight.</p><a href="https://github.com/Erzath/Wyft/blob/main/Wyft/Market.lua">Inspect the ranking code →</a></div>
   </section>
   <footer>

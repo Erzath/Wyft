@@ -10,6 +10,11 @@ W.services = {
 }
 W.categories = {"summon", "portal", "food", "water", "combo", "lock"}
 
+function W.canOffer(service)
+    local info = W.services[service]
+    return info ~= nil and info.class == W.class
+end
+
 function W.validSpec(service, spec)
     if not W.services[service] or type(spec) ~= "string" then return false end
     if service == "summon" then return spec == "" end

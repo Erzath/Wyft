@@ -53,9 +53,11 @@ local function advertise()
 end
 
 function W.start(spot, price, service, spec)
-    service, spec = service or "summon", spec or ""
-    local info = W.services[service]
-    if not info or info.class ~= W.class then return W.notice("Your class cannot offer this service.") end
+    if not service then return W.notice("Choose a service before posting.") end
+    if not W.canOffer(service) or W.services[service].class ~= select(2, UnitClass("player")) then
+        return W.notice("Your class cannot offer this service.")
+    end
+    spec = spec or ""
     if not W.validSpec(service, spec) then
         return W.notice(service == "portal" and "Enter a destination city (up to 48 bytes)." or "Enter a whole number from 1 to 999.")
     end
@@ -275,10 +277,13 @@ frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         WyftDB = WyftDB or {history={}, completed=0, total=0}
-        WyftDB.prices = WyftDB.prices or {summon=WyftDB.price or "1"}
         realm = GetNormalizedRealmName() or GetRealmName():gsub("%s", "")
         me, faction = key(UnitName("player")), UnitFactionGroup("player")
         W.class = select(2, UnitClass("player"))
+        WyftDB.prices = WyftDB.prices or {}
+        if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
+            WyftDB.prices.summon = WyftDB.price
+        end
         C_ChatInfo.RegisterAddonMessagePrefix(prefix)
         W.init()
         C_Timer.NewTicker(1, tick)

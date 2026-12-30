@@ -8,7 +8,7 @@ local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
 local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
-local categoryOrder = {"all", unpack(W.categories)}
+local offerButtons, offerLabel = {}, nil
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -437,16 +437,58 @@ local function drawRow(r, item, index)
         r.book:SetEnabled(not W.ride and not W.driver and #W.queue == 0)
     else
         r.place = item.place
-        title = item.service and item.place or "Summon  /  " .. item.place
+        title = item.place
         sub = date("%d %b %H:%M", item.at) .. "   /   " .. item.role .. "   /   " .. item.name
         fare = item.fare
     end
     local service = drive and item.row.service or item.service
-    r.icon:SetTexture("Interface\\Icons\\" .. icons[service or "summon"])
+    r.icon:SetTexture("Interface\\Icons\\" .. (icons[service] or "INV_Scroll_03"))
     ink(r.title, title)
     ink(r.sub, sub, true)
     ink(r.fare, W.money(fare))
     if style.flat then r.fare:SetText(color(style.accent, W.money(fare))) end
+end
+
+local function refreshOffer(d, ride)
+    local info = W.services[offering]
+    local editable = not d and #W.queue == 0 and not ride
+    local accent = style.flat and style.accent or gold
+    local supported = next(offerButtons) ~= nil
+    offerLabel:SetText(info and "Service:" or "Choose service:")
+    offerLabel:SetShown(supported)
+    for id,b in pairs(offerButtons) do
+        b.wyftSelected = id == offering
+        b:SetEnabled(editable and id ~= offering)
+    end
+    local caption = info and "Post " .. info.name or "Choose service"
+    style.caption(toggle,d and "Close listing" or caption)
+    toggle:SetEnabled(d ~= nil or (editable and info ~= nil))
+    for _,box in ipairs({spot, spec, price}) do
+        local visible = info ~= nil and (box ~= spec or info.hint ~= nil)
+        box:SetShown(visible)
+        box.hint:SetShown(visible)
+        box:SetEnabled(editable and visible)
+    end
+    if d then
+        summary:SetText(color(accent, "Listed: " .. W.location(d) .. "   /   " .. W.money(d.fare)))
+        detail:SetText("Close this listing before changing services. Done logs the price; X declines.")
+    elseif not editable then
+        summary:SetText(ride and "You have an active booking." or "Listing closed. Finish your queue before posting again.")
+        detail:SetText(ride and "Finish or cancel your booking on Browse first." or "Use Done to complete or X to decline each request.")
+    elseif not info then
+        summary:SetText(supported and "Choose a service above to create a listing." or "Only Warlocks, Mages and Rogues can list services.")
+        detail:SetText(supported and "Only services available to your class are shown." or "Use Browse to book a service.")
+    else
+        local draft = {service=offering, spec=spec:GetText(), zone=GetRealZoneText() or "", spot=spot:GetText()}
+        local fare = W.price(price:GetText())
+        if W.validSpec(offering, draft.spec) and fare then
+            summary:SetText(color(accent,"Preview: " .. W.location(draft) .. "   /   " .. W.money(fare)))
+        else
+            summary:SetText(color(accent, "Selected: " .. info.name) .. "   /   " .. draft.zone)
+        end
+        detail:SetText(offering == "lock" and "Enter your lockpicking skill and the price for opening one lock."
+            or "Check the service and total price before posting. Enter 0 for a free service.")
+    end
 end
 
 function W.refresh(paging)
@@ -457,24 +499,10 @@ function W.refresh(paging)
     if not W.dirty then return end
     W.dirty = false
     local ride, d = W.ride, W.driver
-    local nextX = 18
-    for _,id in ipairs(categoryOrder) do
-        local b = categories[id]
-        local browse = panel == "Ride"
-        local allowed = W.services[id] and W.services[id].class == W.class
-        local visible = browse or (panel == "Drive" and allowed == true)
-        b:SetShown(visible)
-        if visible then
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", nextX, -79)
-            nextX = nextX + (id == "all" and 61 or 99)
-        end
-        if browse then b:SetEnabled(id ~= (filter or "all"))
-        else b:SetEnabled(not d and id ~= offering and #W.queue == 0) end
+    for id,b in pairs(categories) do
+        b:SetShown(panel == "Ride")
+        b:SetEnabled(id ~= (filter or "all"))
     end
-    local needSpec = panel == "Drive" and offering ~= nil and offering ~= "summon"
-    spec:SetShown(needSpec)
-    spec.hint:SetShown(needSpec)
     skill:SetShown(panel == "Ride" and filter == "lock")
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
     cancel:SetShown(panel == "Ride" and ride ~= nil)
@@ -503,14 +531,7 @@ function W.refresh(paging)
         detail:SetText(ride and W.location(ride.row) or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
-        style.caption(toggle,d and "Close listing" or "Go online")
-        toggle:SetEnabled(offering ~= nil and (d ~= nil or (#results == 0 and not ride)))
-        spec:SetEnabled(not d)
-        spot:SetEnabled(not d)
-        price:SetEnabled(not d)
-        summary:SetText(d and color(style.flat and style.accent or gold, W.location(d) .. "   /   " .. W.money(d.fare)) or
-            (offering and "Offline   /   " .. W.services[offering].name .. "   /   " .. (GetRealZoneText() or "") or "Warlocks, Mages and Rogues can list services."))
-        detail:SetText("Serve in order. Done logs the quoted price; X declines. Add a customer with /wyft add Name.")
+        refreshOffer(d,ride)
     else
         results = WyftDB.history
         summary:SetText("Provider: " .. WyftDB.completed .. " completed   /   " .. W.money(WyftDB.total) .. " quoted")
@@ -522,9 +543,9 @@ function W.refresh(paging)
         if panel == "History" then
             heading, hint = "Your ledger is empty", "Completed bookings will be recorded here."
         elseif panel == "Drive" then
-            heading = "No customers waiting"
-            hint = d and "New requests will appear here." or
-                (offering and "Choose a service and go online to post a notice." or "Visit Browse to find a service.")
+            heading = d and "No customers waiting" or "No active listing"
+            hint = d and "New requests will appear here." or (offering and "Review your details and click Post " .. W.services[offering].name .. "."
+                or (next(offerButtons) and "Choose your service at the top of the board." or "Visit Browse to find a service."))
         elseif filter or search:GetText() ~= "" or maximum:GetText() ~= "" then
             heading, hint = "No matching notices", "Try another service, location or price."
         end
@@ -542,21 +563,22 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.0 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.4.1 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
-    if panel == "Ride" then
-        filter = id
-        if id == "all" then filter = nil end
-        skill:ClearFocus()
-    else
-        offering = id
-        spec:ClearFocus()
-        spec.hint:SetText(W.services[id].hint or "")
-        spec:SetText(presets[id] or "")
-        price:SetText(WyftDB.prices[id] or "1")
-    end
+    filter = id
+    skill:ClearFocus()
+    reset()
+end
+
+local function chooseOffer(id)
+    if not W.canOffer(id) or W.driver or #W.queue > 0 or W.ride then return end
+    offering = id
+    spec:ClearFocus()
+    spec.hint:SetText(W.services[id].hint or "")
+    spec:SetText(presets[id] or "")
+    price:SetText(WyftDB.prices[id] or "1")
     reset()
 end
 
@@ -671,13 +693,18 @@ function W.init()
         tabs[name] = button(win, 18 + (i-1)*115, 46, 111, titleText, function() show(name) end)
         tabs[name].wyftSelected = true
     end
-    categories.all = button(win, 18, 79, 60, "All", function() choose("all") end)
+    categories.all = button(win, 18, 79, 60, "All", function() choose(nil) end)
     categories.all.wyftSelected = true
+    offerLabel = label(win,22,85,135,"GameFontNormal")
+    local offerX = 160
     for i, id in ipairs(W.categories) do
         local info = W.services[id]
-        if not offering and info.class == W.class then offering = id end
         categories[id] = button(win, 79 + (i-1)*99, 79, 98, info.name, function() choose(id) end)
         categories[id].wyftSelected = true
+        if W.canOffer(id) then
+            offerButtons[id] = button(win, offerX, 79, 122, info.name, function() chooseOffer(id) end)
+            offerX = offerX + 127
+        end
     end
     search = input(22, 190, "Service, city or landmark", 80, "", reset)
     skill = input(220, 100, "Min. skill", 3, "", reset)
@@ -687,14 +714,18 @@ function W.init()
         style.caption(self,options.fastest and "Shortest queue first" or "Lowest price first")
         reset()
     end)
-    spot = input(22, 148, "Landmark (optional)", 48, "", nil)
-    spec = input(178, 145, offering and W.services[offering].hint or "", 48, presets[offering] or "", nil)
-    price = input(332, 134, "Total gold (0 = free)", 8, WyftDB.prices[offering] or "1", nil)
-    toggle = button(win, 482, 135, 188, "Go online", function()
+    local function preview()
+        if panel == "Drive" then refreshOffer(W.driver,W.ride) end
+    end
+    spot = input(22, 148, "Landmark (optional)", 48, "", preview)
+    spec = input(178, 145, "", 48, "", preview)
+    price = input(332, 134, "Total gold (0 = free)", 8, "", preview)
+    toggle = button(win, 482, 135, 188, "Choose service", function()
         if W.driver then W.stop() else W.start(spot:GetText(), price:GetText(), offering, spec:GetText()) end
         W.refresh()
     end)
-    controls = {Ride={search,maximum,order,skill}, Drive={spot,price,toggle,spec}}
+    controls = {Ride={search,maximum,order,skill}, Drive={spot,price,toggle,spec,offerLabel}}
+    for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
     summary = label(win, 22, 166, 535)
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
