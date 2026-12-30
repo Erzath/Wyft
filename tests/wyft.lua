@@ -47,12 +47,13 @@ function widget:GetCenter() return 980,530 end
 function widget:StartMoving() self.dragging = true end
 function widget:StopMovingOrSizing() self.dragging = false end
 
-local function client(name, class, saved, fonts, profile)
+local function client(name, class, saved, fonts, profile, faction)
     local w, objects = {sounds={}}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
         GetNormalizedRealmName=function() return "Realm" end, UnitName=function() return name end,
-        UnitClass=function() return class,class end, UnitFactionGroup=function() return "Alliance" end,
+        UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
+        C_SpellBook={IsSpellKnown=function(id) return id ~= w.unlearned end},
         GetRealZoneText=function() return w.zone or "Tanaris" end, strsplit=split,
         GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return false end,
         JoinTemporaryChannel=function(channel) w.joined=channel end,
@@ -337,9 +338,11 @@ deliver()
 assert(a.db.history[1].service=="lock" and rogue.db.total==100)
 a.click("Offer")
 a.click("Portal")
-a.click("Post Portal")
-assert(not a.driver, "portal destination required")
-a.input("Destination city","Stormwind")
+assert(not pcall(a.click,"Post Portal"), "portal destination required")
+a.unlearned=11419
+a.click("Choose city")
+assert(not pcall(a.click,"Darnassus") and not pcall(a.click,"Orgrimmar"))
+a.click("Stormwind")
 a.click("Location...")
 a.click("Kalimdor")
 a.click("Tanaris")
@@ -355,6 +358,11 @@ b.click("Summon")
 assert(not pcall(b.click,"Book"))
 b.click("Summon")
 b.click("Portal")
+b.click("Portal")
+b.click("Ironforge")
+assert(not pcall(b.click,"Book"), "destination must match even when the meeting place matches")
+b.click("Ironforge")
+b.click("Stormwind")
 b.click("Book")
 deliver()
 a.click("Invite")
@@ -606,4 +614,15 @@ customer.open("browse")
 customer.click("Recipes")
 deliver()
 assert(customer.catalog.names[1]=="Rough Blasting Powder")
-print("PASS: profession links, filters, services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")
+local horde = client("HordeMage","MAGE",nil,nil,nil,"Horde")
+horde.click("Offer")
+horde.click("Portal")
+horde.start("","1","portal","Ironforge")
+assert(not horde.driver)
+horde.click("Choose city")
+assert(not pcall(horde.click,"Ironforge"))
+horde.click("Thunder Bluff")
+horde.click("Post Portal")
+assert(horde.driver.spec=="Thunder Bluff" and horde.driver.zone=="Tanaris")
+assert(horde.canPortal("Orgrimmar") and horde.canPortal("Undercity"))
+print("PASS: faction portal destinations, profession links, filters, services, crafting, booking, queue, history, validation, minimap, settings, paging, themes and font fallback")

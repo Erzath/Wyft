@@ -2,7 +2,7 @@ local _, W = ...
 
 W.services = {
     summon = {name="Summon", class="WARLOCK", category="travel", group=true},
-    portal = {name="Portal", class="MAGE", category="travel", group=true, hint="Destination city"},
+    portal = {name="Portal", class="MAGE", category="travel", group=true},
     food = {name="Food", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
     water = {name="Water", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
     combo = {name="Food + water", class="MAGE", category="supplies", hint="Quantity of each"},
@@ -10,6 +10,27 @@ W.services = {
     craft = {name="Crafting"},
 }
 W.categories = {"summon", "portal", "food", "water", "combo", "lock", "craft"}
+
+local portals = {
+    Alliance = {{"Stormwind",10059}, {"Ironforge",11416}, {"Darnassus",11419}},
+    Horde = {{"Orgrimmar",11417}, {"Undercity",11418}, {"Thunder Bluff",11420}},
+}
+
+function W.portalCities()
+    return portals[UnitFactionGroup("player")] or {}
+end
+
+function W.canPortal(city)
+    for _,entry in ipairs(W.portalCities()) do
+        if city == entry[1] then
+            local known = C_SpellBook and C_SpellBook.IsSpellKnown or IsPlayerSpell or IsSpellKnown
+            if not known then return true end
+            local ok,learned = pcall(known,entry[2])
+            return not ok or learned ~= false
+        end
+    end
+    return false
+end
 
 function W.canOffer(service)
     local info = W.services[service]
@@ -67,11 +88,13 @@ function W.location(row)
     return W.description(row) .. "  /  " .. place
 end
 
-function W.search(query, limit, fastest, category, minSkill, profession)
+function W.search(query, limit, fastest, category, minSkill, profession, destination)
     local rows = {}
     for _, row in pairs(W.offers) do
         if (not category or category == row.service or category == W.services[row.service].category)
            and (category ~= "craft" or not profession or row.spec:find(profession,1,true))
+           and (category ~= "portal" or not destination or row.spec:lower() == destination:lower()
+                or (destination == "Stormwind" and row.spec:lower() == "stormwind city"))
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
            and (W.location(row):lower():find(query:lower(), 1, true)

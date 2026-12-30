@@ -1,4 +1,4 @@
-# Wyft 0.5.3 alpha
+# Wyft 0.5.4 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -68,8 +68,11 @@ the named post button (for example, **Post Lockpicking**). The price is the
 total for one booking:
 
 - **Warlock:** one summon to your location.
-- **Mage portal:** enter the destination city. The listed zone is where
-  customers meet you, not where the portal takes them.
+- **Mage portal:** click **Choose city**. Alliance destinations are Stormwind,
+  Ironforge and Darnassus; Horde destinations are Orgrimmar, Undercity and
+  Thunder Bluff. Unlearned spells are disabled when spellbook data is available.
+  Customers use **Travel → Any service** to choose a destination. The meeting
+  point is where the Mage casts the portal.
 - **Mage food or water:** enter the number of items, not stacks. For
   **Food + water**, entering `20` means 20 food **and** 20 water. Confirm
   the item rank with your customer before trading.

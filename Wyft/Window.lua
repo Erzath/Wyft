@@ -13,6 +13,7 @@ local offerButtons, offerLabel = {}, nil
 local library, booksButton
 local profession, professionMenu, listCraft, craftSetup
 local serviceMenu, serviceFilter, refine, refineLabel
+local portalButton, portalLabel, destination
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -660,12 +661,26 @@ local function makeServiceMenu()
     menu:EnableMouse(true)
     fill(menu,0.045,0.065,0.08,1)
     menu:Hide()
-    local function selectService(id)
+    local function selectService(id,city)
         menu:Hide()
-        serviceFilter = id
+        serviceFilter,destination = id,city
         reset()
     end
-    button(menu,5,5,144,"All services",function() selectService(nil) end)
+    local all = button(menu,5,5,144,"All services",function() selectService(nil) end)
+    local heading = label(menu,9,94,140,"GameFontNormalSmall")
+    heading:SetText("Portal to")
+    local cities = {}
+    for i=1,3 do
+        cities[i] = button(menu,5,110+(i-1)*28,144,"",function(self)
+            if panel == "Drive" then
+                menu:Hide()
+                spec:SetText(self.city)
+                reset()
+            else
+                selectService("portal",self.city)
+            end
+        end)
+    end
     local choices = {}
     for i=1,3 do
         choices[i] = button(menu,5,5+i*28,144,"",function(self) selectService(self.service) end)
@@ -673,16 +688,34 @@ local function makeServiceMenu()
     function menu:open()
         if self:IsShown() then self:Hide(); return end
         locationMenu:Hide()
+        local provider = panel == "Drive"
+        local travel = provider or filter == "travel"
+        all:SetShown(not provider)
+        heading:SetShown(travel and not provider)
+        local entries = W.portalCities()
+        for i,b in ipairs(cities) do
+            local entry = entries[i]
+            b:SetShown(travel and entry ~= nil)
+            if travel and entry then
+                b.city = entry[1]
+                style.caption(b,b.city)
+                b:SetEnabled(not provider or W.canPortal(b.city))
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT",5,-(provider and 5 or 110)-(i-1)*28)
+            end
+        end
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT",provider and 174 or 209,-162)
         local n = 0
         for _,id in ipairs(W.categories) do
-            if W.services[id].category == filter then
+            if not provider and W.services[id].category == filter then
                 n = n+1
                 choices[n].service = id
                 style.caption(choices[n],W.services[id].name)
             end
         end
         for i,b in ipairs(choices) do b:SetShown(i <= n) end
-        self:SetSize(154,35+n*28)
+        self:SetSize(154,travel and ((provider and 7 or 112)+#entries*28) or 35+n*28)
         self:Show()
     end
     return menu
@@ -938,14 +971,20 @@ local function refreshOffer(d, ride)
     end
     local caption = info and "Post " .. info.name or "Choose service"
     style.caption(toggle,d and "Close listing" or caption)
-    toggle:SetEnabled(d ~= nil or (editable and info ~= nil and published ~= ""))
+    local portal = offering == "portal"
+    local needsCity = portal and not W.canPortal(spec:GetText())
+    toggle:SetEnabled(d ~= nil or (editable and info ~= nil and published ~= "" and not needsCity))
+    portalButton:SetShown(portal)
+    portalLabel:SetShown(portal)
+    portalButton:SetEnabled(editable)
+    style.caption(portalButton,portal and spec:GetText() ~= "" and spec:GetText() or "Choose city")
     booksButton:SetShown(crafting)
     booksButton:SetEnabled(editable)
     price.hint:SetText(crafting and "Fee per craft (gold)" or "Total gold (0 = free)")
     meeting:SetShown(info ~= nil)
     meeting.title:SetShown(info ~= nil)
     meeting:SetEnabled(editable)
-    if not editable then locationMenu:Hide() end
+    if not editable then locationMenu:Hide(); serviceMenu:Hide() end
     for _,box in ipairs({spec, price}) do
         local visible = info ~= nil and (box ~= spec or info.hint ~= nil)
         box:SetShown(visible)
@@ -964,6 +1003,9 @@ local function refreshOffer(d, ride)
     elseif crafting and published == "" then
         summary:SetText("Select a profession below to enable Post Crafting.")
         detail:SetText("Open your own profession to capture its link, or use My recipes for a manual catalog.")
+    elseif needsCity then
+        summary:SetText("Choose a portal destination. Unlearned spells are grayed out.")
+        detail:SetText("Meeting point is where you cast the portal. Destination is where it takes the customer.")
     else
         local draft = {service=offering, spec=published or spec:GetText(), zone=meetingZone or GetRealZoneText() or "", spot=landmark}
         local fare = W.price(price:GetText())
@@ -992,9 +1034,9 @@ function W.refresh(paging)
     local grouped = panel == "Ride" and (filter == "travel" or filter == "supplies")
     refine:SetShown(browsingCrafts or grouped)
     refineLabel:SetShown(browsingCrafts or grouped)
-    refineLabel:SetText(browsingCrafts and "Profession" or "Service")
+    refineLabel:SetText(browsingCrafts and "Profession" or destination and "Portal to" or "Service")
     style.caption(refine,browsingCrafts and (W.professions[profession] or "All professions")
-        or (serviceFilter and W.services[serviceFilter].name or "Any service"))
+        or destination or (serviceFilter and W.services[serviceFilter].name or "Any service"))
     listCraft:SetShown(browsingCrafts and not ride)
     style.caption(listCraft,d and "Manage listing" or "List professions")
     search.hint:SetText(browsingCrafts and "Crafter or location" or "Search or pick location")
@@ -1024,7 +1066,7 @@ function W.refresh(paging)
         local limit = cap == "" and math.huge or W.price(cap)
         local minimum = filter == "lock" and skill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
-        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession) end
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination) end
         local message = #results .. " matches   /   Exact ties shuffled"
         if not validSkill then message = "Enter the skill required for your lock."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
@@ -1033,7 +1075,7 @@ function W.refresh(paging)
         detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "Click a character to view their profession. Recipes opens Wyft orders and whispers."
-            or filter == "travel" and "Choose a service to narrow results to Warlock summons or Mage portals."
+            or filter == "travel" and "Choose a service or portal destination. Pick filters the meeting point."
             or filter == "supplies" and "Choose food, water or both. The price covers the entire bundle."
             or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
@@ -1075,20 +1117,21 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.3 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.4 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
     serviceMenu:Hide()
     professionMenu:Hide()
     locationMenu:Hide()
-    filter,serviceFilter = id,nil
+    filter,serviceFilter,destination = id,nil,nil
     skill:ClearFocus()
     reset()
 end
 
 local function chooseOffer(id)
     if not W.canOffer(id) or W.driver or #W.queue > 0 or W.ride then return end
+    serviceMenu:Hide()
     if id == "craft" then W.captureLink() end
     offering = id
     spec:ClearFocus()
@@ -1257,6 +1300,9 @@ local function makeControls()
     meeting.title = label(win,22,119,148,"GameFontNormalSmall")
     meeting.title:SetText("Meeting point")
     spec = input(178, 145, "", 48, "", preview)
+    portalLabel = label(win,178,119,145,"GameFontNormalSmall")
+    portalLabel:SetText("Destination city")
+    portalButton = button(win,178,135,145,"Choose city",function() serviceMenu:open() end)
     booksButton = button(win,178,135,145,"My recipes",function() library:open() end)
     price = input(332, 134, "Total gold (0 = free)", 8, "", preview)
     toggle = button(win, 482, 135, 188, "Choose service", function()
@@ -1264,7 +1310,7 @@ local function makeControls()
         if W.driver then W.stop() else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,booksButton}}
+    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,booksButton,portalButton,portalLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 

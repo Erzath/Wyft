@@ -75,8 +75,11 @@ function W.start(spot, price, service, spec, meetingZone)
         spec = W.publishedBooks()
         if spec == "" then return W.notice("Add recipes and list a profession first.") end
     end
+    if service == "portal" and not W.canPortal(spec) then
+        return W.notice("Choose a portal your Mage has learned.")
+    end
     if not W.validSpec(service, spec) then
-        return W.notice(service == "portal" and "Enter a destination city (up to 48 bytes)." or "Enter a whole number from 1 to 999.")
+        return W.notice("Enter a whole number from 1 to 999.")
     end
     if W.ride or W.driver or #queue > 0 then return W.notice("Finish current bookings first.") end
     local origin, fare = GetRealZoneText(), W.price(price)
