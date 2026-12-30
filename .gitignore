@@ -8,6 +8,9 @@
 !/tests/
 !/docs/
 !/.github/
+# Maintainer-only setup tools and submission notes stay local.
+/.github/discord/
+/.github/curseforge/README.md
 *.zip
 *.bak
 *.log
