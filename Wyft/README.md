@@ -1,4 +1,4 @@
-# Wyft 0.5.2 alpha
+# Wyft 0.5.3 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -52,9 +52,11 @@ Changes apply immediately and are saved per character.
 
 ## Browse and offer services
 
-Use `/wyft` to browse. Choose a category, set a maximum price if desired,
-and search the service, destination or meeting point. In **Lockpicking**,
-enter the skill your lock requires under **Min. skill**.
+Use `/wyft` to browse. **Travel** includes summons and portals. **Food & Water**
+includes food, water and combination bundles. Click **Any service** to narrow
+either category. **Lockpicking** lets you set a minimum skill, and **Crafting**
+lets you select a profession. Use **All** to browse across categories.
+You can also set a maximum price and search by service, destination or meeting point.
 
 Use `/wyft offer` and click the service you want to provide, even if your
 class has only one choice. Browse filters never select your offer. The meeting

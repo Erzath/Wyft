@@ -1,11 +1,11 @@
 local _, W = ...
 
 W.services = {
-    summon = {name="Summon", class="WARLOCK", group=true},
-    portal = {name="Portal", class="MAGE", group=true, hint="Destination city"},
-    food = {name="Food", class="MAGE", hint="Quantity (e.g. 20)"},
-    water = {name="Water", class="MAGE", hint="Quantity (e.g. 20)"},
-    combo = {name="Food + water", class="MAGE", hint="Quantity of each"},
+    summon = {name="Summon", class="WARLOCK", category="travel", group=true},
+    portal = {name="Portal", class="MAGE", category="travel", group=true, hint="Destination city"},
+    food = {name="Food", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
+    water = {name="Water", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
+    combo = {name="Food + water", class="MAGE", category="supplies", hint="Quantity of each"},
     lock = {name="Lockpicking", class="ROGUE", hint="Your skill (per lock)"},
     craft = {name="Crafting"},
 }
@@ -70,7 +70,7 @@ end
 function W.search(query, limit, fastest, category, minSkill, profession)
     local rows = {}
     for _, row in pairs(W.offers) do
-        if (not category or category == row.service)
+        if (not category or category == row.service or category == W.services[row.service].category)
            and (category ~= "craft" or not profession or row.spec:find(profession,1,true))
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit

@@ -11,7 +11,8 @@ local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
 local offerButtons, offerLabel = {}, nil
 local library, booksButton
-local profession, professionMenu, professionFilter, professionLabel, listCraft, craftSetup
+local profession, professionMenu, listCraft, craftSetup
+local serviceMenu, serviceFilter, refine, refineLabel
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -652,6 +653,41 @@ function W.showProfession(item,code)
     end
 end
 
+local function makeServiceMenu()
+    local menu = CreateFrame("Frame",nil,win)
+    menu:SetPoint("TOPLEFT",209,-162)
+    menu:SetFrameLevel(win:GetFrameLevel()+15)
+    menu:EnableMouse(true)
+    fill(menu,0.045,0.065,0.08,1)
+    menu:Hide()
+    local function selectService(id)
+        menu:Hide()
+        serviceFilter = id
+        reset()
+    end
+    button(menu,5,5,144,"All services",function() selectService(nil) end)
+    local choices = {}
+    for i=1,3 do
+        choices[i] = button(menu,5,5+i*28,144,"",function(self) selectService(self.service) end)
+    end
+    function menu:open()
+        if self:IsShown() then self:Hide(); return end
+        locationMenu:Hide()
+        local n = 0
+        for _,id in ipairs(W.categories) do
+            if W.services[id].category == filter then
+                n = n+1
+                choices[n].service = id
+                style.caption(choices[n],W.services[id].name)
+            end
+        end
+        for i,b in ipairs(choices) do b:SetShown(i <= n) end
+        self:SetSize(154,35+n*28)
+        self:Show()
+    end
+    return menu
+end
+
 local function makeProfessionMenu()
     local menu = CreateFrame("Frame",nil,win)
     menu:SetPoint("TOPLEFT",16,-204)
@@ -721,6 +757,7 @@ end
 
 local function show(tab)
     W.cancelTradeLink()
+    serviceMenu:Hide()
     professionMenu:Hide()
     library:Hide()
     locationMenu:Hide()
@@ -952,9 +989,12 @@ function W.refresh(paging)
     if library:IsShown() then library:update(); return end
     local ride, d = W.ride, W.driver
     local browsingCrafts = panel == "Ride" and filter == "craft"
-    professionFilter:SetShown(browsingCrafts)
-    professionLabel:SetShown(browsingCrafts)
-    style.caption(professionFilter,W.professions[profession] or "All professions")
+    local grouped = panel == "Ride" and (filter == "travel" or filter == "supplies")
+    refine:SetShown(browsingCrafts or grouped)
+    refineLabel:SetShown(browsingCrafts or grouped)
+    refineLabel:SetText(browsingCrafts and "Profession" or "Service")
+    style.caption(refine,browsingCrafts and (W.professions[profession] or "All professions")
+        or (serviceFilter and W.services[serviceFilter].name or "Any service"))
     listCraft:SetShown(browsingCrafts and not ride)
     style.caption(listCraft,d and "Manage listing" or "List professions")
     search.hint:SetText(browsingCrafts and "Crafter or location" or "Search or pick location")
@@ -984,7 +1024,7 @@ function W.refresh(paging)
         local limit = cap == "" and math.huge or W.price(cap)
         local minimum = filter == "lock" and skill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
-        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, filter, tonumber(minimum), profession) end
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession) end
         local message = #results .. " matches   /   Exact ties shuffled"
         if not validSkill then message = "Enter the skill required for your lock."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
@@ -993,6 +1033,8 @@ function W.refresh(paging)
         detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "Click a character to view their profession. Recipes opens Wyft orders and whispers."
+            or filter == "travel" and "Choose a service to narrow results to Warlock summons or Mage portals."
+            or filter == "supplies" and "Choose food, water or both. The price covers the entire bundle."
             or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
         results = W.queue
@@ -1033,13 +1075,14 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.2 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.3 alpha   /   Customize your board in Options"))
 end
 
 local function choose(id)
+    serviceMenu:Hide()
     professionMenu:Hide()
     locationMenu:Hide()
-    filter = id
+    filter,serviceFilter = id,nil
     skill:ClearFocus()
     reset()
 end
@@ -1169,25 +1212,33 @@ local function makeWindow()
 end
 
 local function makeControls()
-    categories.all = button(win, 18, 79, 60, "All", function() choose(nil) end)
-    categories.all.wyftSelected = true
+    local x = 18
+    for _,tab in ipairs({
+        {"all","All",80}, {"travel","Travel",124}, {"supplies","Food & Water",154},
+        {"lock","Lockpicking",142}, {"craft","Crafting",132},
+    }) do
+        local id = tab[1]
+        local value = id ~= "all" and id or nil
+        categories[id] = button(win,x,79,tab[3],tab[2],function() choose(value) end)
+        categories[id].wyftSelected = true
+        x = x+tab[3]+5
+    end
     offerLabel = label(win,22,85,135,"GameFontNormal")
     local offerX = 160
-    for i, id in ipairs(W.categories) do
+    for _, id in ipairs(W.categories) do
         local info = W.services[id]
-        categories[id] = button(win, 79 + (i-1)*85, 79, 84, info.name, function() choose(id) end)
-        categories[id].wyftSelected = true
         if W.canOffer(id) then
             offerButtons[id] = button(win, offerX, 79, 99, info.name, function() chooseOffer(id) end)
             offerX = offerX + 103
         end
     end
-    local function openLocation() professionMenu:Hide(); locationMenu:open() end
+    local function openLocation() serviceMenu:Hide(); professionMenu:Hide(); locationMenu:open() end
     search = input(22, 134, "Search or pick location", 160, "", reset)
     local browseLocation = button(win,158,135,55,"Pick",openLocation)
-    professionLabel = label(win,218,119,108,"GameFontNormalSmall")
-    professionLabel:SetText("Profession")
-    professionFilter = button(win,216,135,112,"All professions",function() professionMenu:open() end)
+    refineLabel = label(win,218,119,108,"GameFontNormalSmall")
+    refine = button(win,216,135,112,"Any service",function()
+        if filter == "craft" then professionMenu:open() else serviceMenu:open() end
+    end)
     listCraft = button(win,518,162,152,"List professions",function()
         show("Drive")
         chooseOffer("craft")
@@ -1240,6 +1291,7 @@ function W.init()
     settings = makeSettings()
     picker = makePicker()
     locationMenu = makeLocationMenu()
+    serviceMenu = makeServiceMenu()
     library = makeLibrary()
     professionMenu = makeProfessionMenu()
     craftSetup = makeCraftSetup()
