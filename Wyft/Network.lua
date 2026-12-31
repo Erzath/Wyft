@@ -5,6 +5,7 @@ local listings = {}
 W.activeOffers = listings
 W.offers, W.queue, W.capacity = offers, queue, 8
 local nextJoin, nextPing, serial = 0, 0, 0
+local nextVersion = 0
 local active, me, realm, faction
 -- Forever can hide realm names and return realm ID 0. Never derive a
 -- character's ruleset from its current PvP flag, UI preset or realm name.
@@ -114,6 +115,11 @@ local function advertise(d)
         local _,race = UnitRace("player")
         send(nil,"M",d.token,W.class,UnitLevel("player"),UnitGUID("player") or "-",success and ranks or "-",
             race or "-",UnitSex("player") or 0)
+        -- Keep M unchanged: older WYFT2 readers discard profiles with extra fields.
+        -- One small update per provider, plus the first post of a new service.
+        if not d.nextAd or GetTime()>=nextVersion then
+            if send(nil,"Z",d.token,W.version) then nextVersion=GetTime()+60 end
+        end
     end
     d.failed = not ok
     d.nextAd = GetTime() + (ok and 20 or 8)
@@ -183,9 +189,17 @@ local function liveOffer(row)
         and current.zone == row.zone and current.spot == row.spot then return current end
 end
 
+function W.bookingBlock(row)
+    if row and W.avoided(row.name) then return "Remove Avoid before contacting this provider." end
+    if row and row.service=="craft" then return end
+    if W.ride then return "Finish or cancel your current booking first." end
+    if #queue>0 then return "Finish serving your queued customers before booking." end
+    if next(listings) then return "Close your active listings on Offer or use /wyft stop before booking." end
+end
+
 function W.book(row)
-    if W.avoided(row.name) then return W.notice("Remove Avoid before booking this provider.") end
-    if W.ride or next(listings) or #queue > 0 then return W.notice("Finish current bookings first.") end
+    local reason=W.bookingBlock(row)
+    if reason then return W.notice(reason) end
     local current = liveOffer(row)
     if not current or current.waiting >= W.capacity or current ~= row or row.service == "craft" then
         return W.notice("That offer has changed. Please choose again.")
@@ -363,6 +377,16 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
         local old,k
+        if kind=="Z" then
+            if b or not valid(a,24) or not byToken(from,id) then return end
+            local suffix=a:match("^%d+%.%d+%.%d+(.*)$")
+            if suffix~="" and suffix~="-alpha" and suffix~="-beta" then return end
+            for _,category in ipairs(W.categories) do
+                local offer=offers[from.."|"..category]
+                if offer then offer.version=a end
+            end
+            return
+        end
         if kind == "M" or kind == "P" or kind == "X" then old,k = byToken(from,id) end
         if kind == "M" then
             if old and old.token == id and not spec then readProfile(old,a,b,c,zone,spot,service,senderGUID) end
@@ -401,7 +425,8 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
             end
             offers[k] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
                             zone=zone, spot=spot, expires=now+65, service=service, spec=spec,
-                            links=old and old.token == a and old.spec == spec and old.links or nil,
+                             version=old and old.token==a and old.version or nil,
+                             links=old and old.token == a and old.spec == spec and old.links or nil,
                             profile=old and old.token == a and old.spec == spec and old.profile or nil}
             W.dirty = true
         end

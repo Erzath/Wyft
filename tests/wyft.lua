@@ -124,7 +124,9 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
             GetWidth=function() return 140 end, GetHeight=function() return 140 end,
             GetCenter=function() return 300,200 end, GetEffectiveScale=function() return 0.5 end},
-        GameTooltip={Hide=noop}, GetCursorPosition=function() return w.px or 150,w.py or 140 end,
+        GameTooltip={Hide=noop,Show=noop,SetOwner=noop,SetText=function() w.tip={} end,
+            AddLine=function(_,s) w.tip[s]=true end},
+        GetCursorPosition=function() return w.px or 150,w.py or 140 end,
         CreateFrame=function(...)
             local o = frame(...)
             if select(1,...)=="EditBox" then w.edit=o end
@@ -141,7 +143,9 @@ local function client(name, class, saved, fonts, profile, faction, rules)
             return 0
         end}
     }, {__index=_G})
+    env.C_AddOns={GetAddOnMetadata=function() return rules.version or w.tocVersion end}
     for file in io.lines("Wyft/Wyft.toc") do
+        w.tocVersion=w.tocVersion or file:match("^## Version: (.+)$")
         if file:match("%.lua$") then setfenv(assert(loadfile("Wyft/" .. file)),env)("Wyft",w) end
     end
     w.event = objects[1].scripts.OnEvent
@@ -308,6 +312,28 @@ do
     assert(c.recipes[3919].makes==2 and mats[1].need==3 and mats[1].owned==5)
     assert(#packets==0)
     clients.Catalog=nil
+end
+do
+    local seller=client("Seller","WARLOCK",nil,nil,nil,nil,{version="0.19.0-beta"})
+    local viewer=client("Viewer","MAGE")
+    seller.start("","0","summon")
+    deliver()
+    local row=viewer.visibleListings()[1]
+    assert(row.item.version=="0.19.0-beta" and viewer.version==viewer.tocVersion and row.book:IsEnabled())
+    viewer.event(nil,"CHAT_MSG_ADDON",viewer.prefix,"Z|"..row.item.token.."|fake","CHANNEL","Seller",nil,nil,4)
+    viewer.event(nil,"CHAT_MSG_ADDON",viewer.prefix,"Z|1-1|1.0.0","CHANNEL","Seller",nil,nil,4)
+    row.scripts.OnEnter()
+    assert(viewer.tip["Wyft v0.19.0-beta"])
+    viewer.start("","0","food","10")
+    deliver()
+    row.scripts.OnEnter()
+    assert(not row.book:IsEnabled() and viewer.tip[viewer.bookingBlock(row.item)])
+    viewer.open("stop")
+    deliver()
+    viewer.click("Book")
+    deliver()
+    assert(#seller.queue==1 and viewer.ride)
+    clients.Seller,clients.Viewer=nil,nil
 end
 local driver = client("Warlock","WARLOCK")
 do

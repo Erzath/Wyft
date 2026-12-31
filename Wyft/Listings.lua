@@ -198,6 +198,9 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
             GameTooltip:SetOwner(r,"ANCHOR_RIGHT")
             GameTooltip:SetText(item.name)
             GameTooltip:AddLine(r.who,1,1,1,true)
+            GameTooltip:AddLine(item.version and "Wyft v"..item.version or "Wyft version not reported",0.5,0.9,1)
+            local reason=W.bookingBlock(item)
+            if reason then GameTooltip:AddLine(reason,1,0.55,0.3,true) end
             GameTooltip:AddLine(W.location(item),1,1,1,true)
             if item.service=="craft" then
                 GameTooltip:AddLine(professionText(item),1,1,1,true)
@@ -285,7 +288,7 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                     (item.waiting==0 and "No queue" or item.waiting .. " waiting"),true)
                 r.view:SetShown(craft)
                 style.caption(r.book,craft and "Whisper" or "Book")
-                r.book:SetEnabled(not W.avoided(item.name) and (craft or (not W.ride and not next(W.activeOffers) and #W.queue==0)))
+                r.book:SetEnabled(not W.bookingBlock(item))
             end
         end
     end

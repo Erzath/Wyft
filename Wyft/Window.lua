@@ -1,4 +1,6 @@
 local _, W = ...
+local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+W.version=(metadata and metadata("Wyft","Version")) or "0.18.3-alpha"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -1130,7 +1132,7 @@ function W.refresh(paging)
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
-        detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
+        detail:SetText(ride and W.location(ride.row) or not browsingCrafts and W.bookingBlock() or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "View opens the profession. Whisper the crafter to arrange items and materials."
             or filter == "travel" and "Choose a portal destination. Location filters where you meet the Mage."
@@ -1187,7 +1189,7 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.18.2   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft "..W.version.."   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1326,9 +1328,9 @@ local function makeWindow()
         insets={left=7, right=7, top=7, bottom=7},
     }
     classic:SetBackdrop(style.classicBackdrop)
-    local title = label(win, 225, 14, 240, "GameFontNormalLarge")
+    local title = label(win, 155, 14, 380, "GameFontNormalLarge")
     title:SetJustifyH("CENTER")
-    title:SetText("Wyft Service Board")
+    title:SetText("Wyft Service Board   v"..W.version)
     network = label(win, 490, 52, 170)
     network:SetJustifyH("RIGHT")
     nativeClose = CreateFrame("Button", nil, win, "UIPanelCloseButton")

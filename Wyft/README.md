@@ -1,4 +1,4 @@
-# Wyft 0.18.2
+# Wyft 0.18.3 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -84,6 +84,14 @@ includes food, water and combination bundles. Click **Any service** to narrow
 those offers. **Lockpicking** lets you set a minimum skill, and **Crafting**
 lets you select a profession. Use **All** to browse across categories.
 You can also set a maximum price and search by service, destination or meeting point.
+
+Your Wyft version is always in the board title. Hover over a listing to see
+the provider's version. Older clients do not report one, and a new arrival
+may wait up to a minute for that update. Version labels never affect booking.
+
+If **Book** is grey, hover over the listing for the reason. Finish or cancel
+your current booking, serve queued customers, and close your own service
+listings on Offer (`/wyft stop` closes all). Check your private Avoid setting.
 
 Use `/wyft offer` and click the service you want to provide, even if your
 class has only one choice. Browse filters never select your offer. The meeting
