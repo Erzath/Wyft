@@ -20,6 +20,16 @@ end
 -- Reopening always issues a new listing ID, invalidating late claim replies.
 function W.initOrders(send,key,token,identifier,valid,faction)
     local cooldown={}
+    WyftDB.orderHistory=WyftDB.orderHistory or {}
+    local function record(row,status)
+        local history=WyftDB.orderHistory
+        table.insert(history,1,{spell=row.spell,crafts=row.crafts,fee=row.fee,peer=row.peer,
+            role=row==O.mine and "Buyer" or "Crafter",status=status,at=time()})
+        if #history>50 then table.remove(history) end
+    end
+    function O.isAvailable(row)
+        return row and O.available[key(row.owner)]==row and row.expires>GetTime() and not W.avoided(row.owner)
+    end
     local function advertise(row)
         local now=GetTime()
         local ttl=math.ceil(row.untilTime-now)
@@ -48,9 +58,10 @@ function W.initOrders(send,key,token,identifier,valid,faction)
     end
     function O.claim(row)
         if O.claimed then return changed("Finish or release your current claim first.") end
-        if not row or O.available[key(row.owner)]~=row or row.expires<=GetTime() or W.avoided(row.owner) then
+        if not O.isAvailable(row) then
             return changed("That order is no longer available.")
         end
+        if W.recipeKnown(row.spell)==false then return changed("Your profession book shows this recipe as unlearned.") end
         local claim={}
         for k,v in pairs(row) do claim[k]=v end
         claim.nonce,claim.peer,claim.state=token(),row.owner,"Pending"
@@ -59,21 +70,25 @@ function W.initOrders(send,key,token,identifier,valid,faction)
         O.claimed=claim
         changed("Waiting for "..row.owner.." to confirm your claim.")
     end
-    function O.cancel()
+    function O.cancel(expired)
         local row=O.mine
         if not row then return end
         if row.peer then signal(row,"JX") end
         withdraw(row)
+        record(row,expired and "Expired" or "Cancelled")
         O.mine=nil
-        changed("Order cancelled. Resume the draft to post again.")
+        changed(expired and "Order expired." or "Order cancelled. Resume the draft to post again.")
     end
-    function O.release()
+    function O.release(timeout)
         if not O.claimed then return end
         signal(O.claimed,"JR")
+        if O.claimed.state=="Claimed" then record(O.claimed,timeout and "Timed out" or "Released") end
         O.claimed=nil
-        changed("Claim released.")
+        changed(timeout and "Claim timed out. Confirm with the customer." or "Claim released.")
     end
     local function pause(row)
+        record(row,"Paused")
+        W.customerAlert(false,true)
         row.state,row.peer,row.nonce,row.done,row.otherDone="Paused",nil,nil,nil,nil
         changed("Claim ended. Check with the crafter before reopening.")
     end
@@ -89,6 +104,7 @@ function W.initOrders(send,key,token,identifier,valid,faction)
     local function finish(row)
         if not row.done or not row.otherDone then return end
         signal(row,"JF")
+        record(row,"Completed")
         if row==O.mine then O.mine=nil else O.claimed=nil end
         changed("Both players marked the work order complete.")
     end
@@ -140,6 +156,7 @@ function W.initOrders(send,key,token,identifier,valid,faction)
                 if not signal(mine,"JA") then mine.peer,mine.nonce=nil,nil;return end
                 mine.state,mine.timeout,mine.ping="Claimed",now+75,now+20
                 withdraw(mine)
+                W.customerAlert(false,true)
                 changed(sender.." claimed your order.")
             elseif (cooldown[from] or 0)<=now then
                 cooldown[from]=now+2
@@ -157,8 +174,10 @@ function W.initOrders(send,key,token,identifier,valid,faction)
         if kind=="JA" and row==claim and row.state=="Pending" then
             row.state,row.timeout,row.ping="Claimed",now+75,now+20
             if O.available[from] and O.available[from].id==id then O.available[from]=nil end
+            W.customerAlert(false,true)
             changed("Claim confirmed by "..sender..".")
         elseif row==claim and (kind=="JX" or (kind=="JD" and row.state=="Pending")) then
+            if row.state=="Claimed" then record(row,"Cancelled") end
             O.claimed=nil
             changed("Order cancelled or already claimed.")
         elseif kind=="JR" and row==mine then pause(row)
@@ -166,6 +185,7 @@ function W.initOrders(send,key,token,identifier,valid,faction)
             row.timeout=now+75
             if kind=="JF" and not row.otherDone then
                 row.otherDone=true
+                W.customerAlert(false,true)
                 changed(sender.." marked the order complete.")
                 finish(row)
             end
@@ -178,14 +198,14 @@ function W.initOrders(send,key,token,identifier,valid,faction)
         end
         local mine=O.mine
         if mine and mine.state=="Open" then
-            if now>=mine.untilTime then O.cancel();changed("Order expired.")
+            if now>=mine.untilTime then O.cancel(true)
             elseif now>=mine.nextAd then advertise(mine) end
         end
         local function check(row)
             if not row or not row.peer then return end
             if now>=row.timeout then
                 if row==mine then pause(row)
-                else O.release();changed("Claim timed out. Confirm with the customer.") end
+                else O.release(true) end
             elseif row.state=="Claimed" and now>=row.ping then
                 signal(row,row.done and "JF" or "JH")
                 row.ping=now+20

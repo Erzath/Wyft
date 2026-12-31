@@ -88,6 +88,10 @@ local function client(name, class, saved, fonts, profile, faction)
             CanTradeSkillListLink=function() return not w.notReady end,
             GetTradeSkillListLink=function() return w.tradeLink end,
             IsTradeSkillLinked=function() return w.linked end,
+            GetRecipeInfo=function(id)
+                if w.recipeError then error("book unavailable") end
+                return {recipeID=id,learned=w.learned}
+            end,
             GetBaseProfessionInfo=function() return {professionID=171} end,
         },
         C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
@@ -226,11 +230,27 @@ do
     local order=one.orders.available["buyer-realm"]
     assert(order.spell==16729 and order.fee==1500 and order.note=="Meet by forge")
     one.click("Available")
+    one.click("All skills")
+    one.click("My professions")
+    assert(not pcall(one.click,"Details")) -- rank 265 is below 300
+    one.learned=true
+    one.linked=true
+    assert(one.recipeKnown(order.spell)==nil)
+    one.linked=false
+    one.recipeError=true
+    assert(one.recipeKnown(order.spell)==nil)
+    one.recipeError=false
+    one.learned=false
+    one.orders.claim(order)
+    assert(not one.orders.claimed and #packets==0)
+    one.learned=true
+    one.click("Within rank")
     one.click("Details")
     one.click("Claim order")
     two.orders.claim(two.orders.available["buyer-realm"])
     deliver()
     assert(buyer.orders.mine.peer=="One" and one.orders.claimed.state=="Claimed" and not two.orders.claimed)
+    assert(#buyer.sounds==1 and #one.sounds==1)
     assert(not next(two.orders.available))
     local claim=one.orders.claimed
     buyer.event(nil,"CHAT_MSG_ADDON","WYFT1","JRC|"..claim.id.."|"..claim.nonce,"WHISPER","Two")
@@ -250,6 +270,10 @@ do
     buyer.click("Confirm completion")
     deliver()
     assert(not buyer.orders.mine and not two.orders.claimed)
+    assert(buyer.db.orderHistory[1].status=="Completed" and buyer.db.orderHistory[1].peer=="Two")
+    assert(two.db.orderHistory[1].role=="Crafter" and one.db.orderHistory[1].status=="Released")
+    assert(not buyer.db.orderHistory[1].note and not next(enemy.db.orderHistory))
+    buyer.click("Order log")
     buyer.click("Place Order")
     buyer.click("Resume draft")
     buyer.click("Post work order")
@@ -258,6 +282,19 @@ do
     buyer.tick()
     deliver()
     assert(not buyer.orders.mine and not next(one.orders.available))
+    assert(buyer.db.orderHistory[1].status=="Expired")
+    buyer.orders.post(buyer.db.orderDraft)
+    deliver()
+    one.orders.claim(one.orders.available["buyer-realm"])
+    deliver()
+    now=now+76
+    buyer.tick()
+    one.tick()
+    deliver()
+    assert(buyer.orders.mine.state=="Paused" and not one.orders.claimed)
+    assert(one.db.orderHistory[1].status=="Timed out")
+    buyer.orders.cancel()
+    deliver()
     for _,name in ipairs({"Buyer","One","Two","Enemy"}) do clients[name]=nil end
     now=0
 end

@@ -14,8 +14,8 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
     nav:SetAllPoints()
     local tabs={}
     local board=W.makeOrderBoard(f,label,button,input,ink,fill)
-    for i,name in ipairs({"Available","Place Order","My Orders","Claimed"}) do
-        tabs[name]=button(nav,22+(i-1)*124,79,120,name,function() f:switch(name) end)
+    for i,name in ipairs({"Available","Place Order","My Orders","Claimed","Order log"}) do
+        tabs[name]=button(nav,22+(i-1)*100,79,97,name,function() f:switch(name) end)
         tabs[name].wyftSelected=true
     end
     local draft = W.makeDraft(f,label,button,input,ink,function() f:open() end)

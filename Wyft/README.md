@@ -1,4 +1,4 @@
-# Wyft 0.16.0 alpha
+# Wyft 0.17.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -152,6 +152,16 @@ Open orders expire after the chosen time. **My Orders** lets you cancel,
 or reopen a paused order after release or a lost connection. Confirm with
 the crafter first. Claims time out after 75 seconds without contact. Orders
 are online only; a reload or logout ends your live state, not the saved draft.
+
+On **Available**, click **All skills** to cycle through your professions,
+recipes within your rank, and verified learned recipes. Open your own
+profession and revisit Available to refresh. Where the client cannot verify
+knowledge, check manually before claiming; unverified recipes are excluded
+from **Known recipes**. Rank alone does not establish knowledge.
+
+Claim and completion alerts use your customer sound setting. **Order log**
+keeps the last 50 outcomes on this character, excluding notes and locations.
+Listed tips are not proof of payment.
 
 ## Crafting
 

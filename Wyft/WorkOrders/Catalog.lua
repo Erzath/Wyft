@@ -29,14 +29,14 @@ function W.findRecipes(query,filters)
     return matches
 end
 
-function W.recipeTooltip(owner,r)
+function W.recipeTooltip(owner,r,crafts)
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT")
     if r.item~=0 and GameTooltip.SetItemByID then GameTooltip:SetItemByID(r.item)
     elseif GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(r.id)
     else GameTooltip:SetText(r.name) end
     GameTooltip:AddLine(W.professions[r.prof].." "..r.skill.."  /  Spell "..r.id,1,0.82,0)
     for i=1,#r.mats,2 do
-        GameTooltip:AddLine(r.mats[i+1].." x "..W.reagents[r.mats[i]],1,1,1)
+        GameTooltip:AddLine(r.mats[i+1]*(crafts or 1).." x "..W.reagents[r.mats[i]],1,1,1)
     end
     GameTooltip:Show()
 end

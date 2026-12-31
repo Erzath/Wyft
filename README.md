@@ -21,6 +21,11 @@ professions** to select and post it. Buyers can filter by profession and click
 a character to open their WoW trade link, then **Whisper** to arrange a craft.
 [How crafting works](Wyft/README.md#crafting).
 
+**[Work Orders](Wyft/README.md#work-orders):** Use `/wyft orders` to search
+2,234 Forever recipes, check materials against your bags and post a request.
+Crafters can claim an order and arrange the trade by whisper. Both players
+confirm completion. No additional addon is required.
+
 List multiple services at once with separate prices and a shared queue.
 For example, a Rogue can offer both Lockpicking and Engineering.
 

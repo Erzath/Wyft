@@ -54,6 +54,27 @@ local function ownBook(api)
         and (not api.IsTradeSkillReady or api.IsTradeSkillReady())
 end
 
+local function learned(id)
+    local api=C_TradeSkillUI
+    if not ownBook(api) or not api.IsTradeSkillLinked or not api.GetRecipeInfo then return end
+    local info=api.GetRecipeInfo(id)
+    if info and info.recipeID==id and type(info.learned)=="boolean" then return info.learned end
+end
+
+function W.recipeKnown(id)
+    local ok,result=pcall(learned,id)
+    if ok then return result end
+end
+
+function W.myRanks()
+    local ranks={}
+    local ok,summary=pcall(W.skillSummary,{service="craft",spec=W.professionOrder})
+    if ok then
+        for code,rank in summary:gmatch("(%a)(%d+)/") do ranks[code]=tonumber(rank) end
+    end
+    return ranks
+end
+
 local function currentLink()
     local api = C_TradeSkillUI
     if not ownBook(api) or not api.GetTradeSkillListLink then return end
