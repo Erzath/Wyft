@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.18.3-alpha"
+W.version=(metadata and metadata("Wyft","Version")) or "0.18.4-alpha"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -1006,7 +1006,7 @@ local function refreshOffer(d, ride)
     offerLabel:Show()
     for id,b in pairs(offerButtons) do
         b.wyftSelected = id == offering
-        b:SetEnabled(not ride and id ~= offering)
+        b:SetEnabled((not ride or W.activeOffers[id]~=nil) and id ~= offering)
         b.live:SetShown(W.activeOffers[id] ~= nil)
     end
     local caption = info and "Post " .. info.name or "Choose service"
@@ -1031,7 +1031,8 @@ local function refreshOffer(d, ride)
     end
     if d then
         summary:SetText(color(accent, "Listed: " .. W.location(d) .. "   /   " .. W.money(d.fare)))
-        detail:SetText("Select another service to list it too. Close listing removes only this service.")
+        detail:SetText(ride and "Summon booked. You can manage existing listings. Changing zones closes them."
+            or "Select another service to list it too. Close listing removes only this service.")
     elseif not editable then
         summary:SetText("You have an active booking.")
         detail:SetText("Finish or cancel your booking on Browse first.")
@@ -1132,7 +1133,9 @@ function W.refresh(paging)
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
-        detail:SetText(ride and W.location(ride.row) or not browsingCrafts and W.bookingBlock() or browsingCrafts and d and
+        detail:SetText(ride and W.location(ride.row) or not browsingCrafts and W.bookingBlock()
+            or not browsingCrafts and next(W.activeOffers) and "You can book summons while listed. Close listings to book other services."
+            or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "View opens the profession. Whisper the crafter to arrange items and materials."
             or filter == "travel" and "Choose a portal destination. Location filters where you meet the Mage."
@@ -1207,7 +1210,7 @@ local function choose(id)
 end
 
 local function chooseOffer(id)
-    if not W.canOffer(id) or W.ride then return end
+    if not W.canOffer(id) or (W.ride and not W.activeOffers[id]) then return end
     locationMenu:Hide()
     showQueue = false
     serviceMenu:Hide()

@@ -1,4 +1,4 @@
-# Wyft 0.18.3 alpha
+# Wyft 0.18.4 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -89,9 +89,11 @@ Your Wyft version is always in the board title. Hover over a listing to see
 the provider's version. Older clients do not report one, and a new arrival
 may wait up to a minute for that update. Version labels never affect booking.
 
-If **Book** is grey, hover over the listing for the reason. Finish or cancel
-your current booking, serve queued customers, and close your own service
-listings on Offer (`/wyft stop` closes all). Check your private Avoid setting.
+You can book a **summon** while advertising your own services if your customer
+queue is empty and you have no current booking. Your listings stay active while
+you wait. Changing zones still closes them. To book other services, close your
+listings on Offer (`/wyft stop` closes all). If **Book** is grey, hover over
+the listing for the reason.
 
 Use `/wyft offer` and click the service you want to provide, even if your
 class has only one choice. Browse filters never select your offer. The meeting

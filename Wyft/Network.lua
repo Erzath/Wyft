@@ -194,7 +194,9 @@ function W.bookingBlock(row)
     if row and row.service=="craft" then return end
     if W.ride then return "Finish or cancel your current booking first." end
     if #queue>0 then return "Finish serving your queued customers before booking." end
-    if next(listings) then return "Close your active listings on Offer or use /wyft stop before booking." end
+    if row and row.service~="summon" and next(listings) then
+        return "Close your listings on Offer or use /wyft stop to book this service."
+    end
 end
 
 function W.book(row)
