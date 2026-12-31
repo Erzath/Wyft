@@ -212,8 +212,8 @@ function W.makeListings(parent,label,button,ink,action,icons)
                 ink(r.waiting,compact and tostring(item.waiting) or
                     (item.waiting==0 and "No queue" or item.waiting .. " waiting"),true)
                 r.view:SetShown(craft)
-                style.caption(r.book,craft and "Recipes" or "Book")
-                r.book:SetEnabled(not W.ride and not W.driver and #W.queue==0)
+                style.caption(r.book,craft and "Whisper" or "Book")
+                r.book:SetEnabled(craft or (not W.ride and not next(W.activeOffers) and #W.queue==0))
             end
         end
     end

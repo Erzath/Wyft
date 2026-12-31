@@ -51,8 +51,7 @@ function W.description(row)
     local name = W.services[row.service].name
     if row.service == "summon" then return name end
     if row.service == "craft" then
-        return row.recipe and (row.recipe .. " (" .. W.professions[row.profession] .. ")")
-            or W.professionNames(row.spec)
+        return W.professionNames(row.spec)
     end
     if row.service == "portal" then return name .. " to " .. row.spec end
     if row.service == "lock" then return name .. " (skill " .. row.spec .. ", 1 lock)" end

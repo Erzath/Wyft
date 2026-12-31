@@ -18,9 +18,11 @@ free services, and manage a first-come, first-served queue.
 
 **Crafting:** Open your profession once, then use **Browse → Crafting → List
 professions** to select and post it. Buyers can filter by profession and click
-a character to open their WoW trade link. Both players need Wyft 0.5.1+ for
-native links. Use `/wyft scan` for optional recipe-specific orders.
-[How crafting orders work](Wyft/README.md#crafting-orders).
+a character to open their WoW trade link, then **Whisper** to arrange a craft.
+[How crafting works](Wyft/README.md#crafting).
+
+List multiple services at once with separate prices and a shared queue.
+For example, a Rogue can offer both Lockpicking and Engineering.
 
 **Alpha:** the simulated clients pass local tests. In-game discovery, invitations
 and behavior on busy realms still need player testing.
@@ -55,7 +57,7 @@ realm and faction. See the [player guide](Wyft/README.md) for all commands.
 | Where to look | What to check |
 | --- | --- |
 | [Market.lua](Wyft/Market.lua) | Price first, then queue length, or the reverse if the customer prefers. Exact ties are shuffled locally. |
-| [Crafting.lua](Wyft/Crafting.lua) | Profession imports, recipe selection and catalog searches. |
+| [Crafting.lua](Wyft/Crafting.lua) | Native profession links, published professions and skill ranks. |
 | [Network.lua](Wyft/Network.lua) | Listing expiry, request IDs, sender checks, and queue order. |
 | [Window.lua](Wyft/Window.lua) | What a customer sees and how a provider is selected. |
 | [Listings.lua](Wyft/Listings.lua) | Card and list layouts, portraits and displayed skills. |

@@ -73,20 +73,20 @@ function W.captureLink(link)
     local guid = UnitGUID("player")
     local code = guid and W.tradeCode(payload,guid)
     if not code then return end
-    local book = WyftDB.books[code] or {recipes={},listed=false}
+    local book = WyftDB.books[code] or {listed=false}
     if book.link ~= payload then
         book.link = payload
         WyftDB.books[code] = book
         W.dirty = true
-        if W.driver and W.driver.service == "craft" and W.driver.spec:find(code,1,true) then
+        if W.activeOffers.craft and W.activeOffers.craft.spec:find(code,1,true) then
             W.sendTradeLink(code)
         end
     end
     return code
 end
 
-function W.hasBook(book)
-    return book and (book.link or next(book.recipes)) ~= nil
+function W.hasBook(book,code)
+    return book and book.link and W.tradeCode(book.link,UnitGUID("player")) == code
 end
 
 function W.tradePackets(spec)
@@ -120,75 +120,7 @@ function W.publishedBooks()
     local spec = ""
     for code in W.professionOrder:gmatch(".") do
         local book = WyftDB.books[code]
-        if W.hasBook(book) and book.listed then spec = spec .. code end
+        if W.hasBook(book,code) and book.listed then spec = spec .. code end
     end
     return spec
-end
-
-function W.recipeName(text)
-    return type(text) == "string" and #text <= 70 and text:find("%S") ~= nil
-        and not text:find("[%c|]")
-end
-
-function W.editRecipe(code, name, remove)
-    if W.driver or not W.professions[code] or not W.recipeName(name) then return false end
-    local book = WyftDB.books[code] or {recipes={},listed=true}
-    WyftDB.books[code] = book
-    if remove then book.recipes[name] = nil else book.recipes[name] = true end
-    return true
-end
-
-local function readProfession()
-    local api = C_TradeSkillUI
-    if not ownBook(api) then return end
-    local info = api.GetBaseProfessionInfo()
-    local code = info and skillLines[info.professionID]
-    if not code then return end
-    local recipes, count = {}, 0
-    for _,id in ipairs(api.GetAllRecipeIDs() or {}) do
-        local recipe = api.GetRecipeInfo(id)
-        if not recipe then return end -- still loading; don't replace a saved book
-        if recipe.learned and W.recipeName(recipe.name) and not recipes[recipe.name] then
-            recipes[recipe.name], count = true, count+1
-        end
-    end
-    if count > 0 then return code, recipes, count end
-end
-
-function W.importProfession()
-    if W.driver then return nil,"Close your listing before importing recipes." end
-    local linked = W.captureLink()
-    local ok, code, recipes, count = pcall(readProfession)
-    if linked and (not ok or not code) then
-        WyftDB.books[linked].listed = true
-        return linked,"Saved " .. W.professions[linked] .. " profession link."
-    end
-    if not ok or not code then return nil,"Open your own profession window first, or add a recipe manually." end
-    local old = WyftDB.books[code]
-    WyftDB.books[code] = {recipes=recipes, listed=true, link=old and old.link}
-    return code, "Imported " .. count .. " learned recipes for " .. W.professions[code] .. "."
-end
-
--- Three results fit in a single addon whisper even with 70-byte names.
-function W.recipePage(code, query, page)
-    local book = WyftDB.books[code]
-    local results = {}
-    query = query:lower()
-    for name in pairs(book and book.recipes or {}) do
-        if name:lower():find(query,1,true) then results[#results+1] = name end
-    end
-    table.sort(results)
-    local pages = math.max(1,math.ceil(#results/3))
-    local first = (math.min(page,pages)-1)*3+1
-    local names = {}
-    for i=first, math.min(first+2,#results) do names[#names+1]=results[i] end
-    return names,pages
-end
-
-function W.craftOrder(row,code,name)
-    if not W.professions[code] or not row.spec:find(code,1,true) or not W.recipeName(name) then return end
-    local order = {}
-    for k,v in pairs(row) do order[k]=v end
-    order.profession,order.recipe = code,name
-    return order
 end
