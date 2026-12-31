@@ -83,6 +83,7 @@ function W.makeDraft(parent,label,button,input,ink,back)
     button(f,524,79,144,"Back to recipes",back)
     button(f,22,562,130,"Check bags",render)
     button(f,171,562,187,"Post work order",function()
+        if W.scopeMissing then message:SetText("Marketplace offline: cannot verify faction, ruleset or realm.");return end
         local draft,err=f:read()
         if not draft then message:SetText(err);return end
         local ok,reason=W.orders.post(draft)

@@ -1059,6 +1059,7 @@ function W.refresh(paging)
         browseZone,browseSpot,page,listOffset,W.dirty = GetRealZoneText(),nil,1,0,true
     end
     network:SetText(panel == "Settings" and "Character settings" or
+        W.scopeMissing and color(gold,"Scope unavailable") or
         W.channelID and not W.adFailed and color("a8e47a", "Channel joined") or
         color(gold, W.adFailed and "Send failed" or "Joining channel..."))
     if not W.dirty then
@@ -1181,7 +1182,7 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.17.0   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.18.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)

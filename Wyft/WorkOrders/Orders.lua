@@ -20,7 +20,6 @@ end
 -- Reopening always issues a new listing ID, invalidating late claim replies.
 function W.initOrders(send,key,token,identifier,valid,faction)
     local cooldown={}
-    WyftDB.orderHistory=WyftDB.orderHistory or {}
     local function record(row,status)
         local history=WyftDB.orderHistory
         table.insert(history,1,{spell=row.spell,crafts=row.crafts,fee=row.fee,peer=row.peer,

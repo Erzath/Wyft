@@ -1,4 +1,4 @@
-# Wyft 0.17.0
+# Wyft 0.18.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -6,9 +6,9 @@ the release or [read the license online](https://github.com/Erzath/Wyft/blob/mai
 [Security policy and private reports](https://github.com/Erzath/Wyft/security/policy).
 
 An independent, free services board for WoW Forever. Wyft uses its own
-network. Version 0.1 clients still see summons. Both players need 0.2 or
-later for Mage and Rogue bookings. Update both clients for simultaneous listings;
-older viewers may only show the last service advertised by a character.
+network. Both players need the WYFT2 protocol for the scoped marketplace.
+Older versions use a separate network and cannot exchange listings or orders
+with this version.
 
 ## Install
 
@@ -187,7 +187,7 @@ Enter. Wyft shares the link immediately if that profession is already listed.
 
 ## First live test
 
-1. On two same-faction characters on the same realm, open `/wyft`. Look for
+1. On two same-faction characters on the same realm and ruleset, open `/wyft`. Look for
    **Channel joined** on both. This indicates local channel membership, not
    confirmed delivery to other players. Wyft uses one temporary custom channel
    slot starting when you open it. If joining stalls, check for a free slot.
@@ -250,8 +250,15 @@ inventory, price, destination or payment. The meeting point is selected by the
 provider. The board is not a global registry: clients must be able to
 communicate on the same channel. There is no cross-layer guarantee.
 
-Network messages use prefix `WYFT1`. Listings go to `WyftSummons` every
-20 seconds. Booking requests and status updates use addon whispers with
+Wyft separates temporary channels by faction and ruleset. Every message,
+including addon whispers, uses a `WYFT2` prefix scoped to faction, RP, PvP,
+Hardcore and the realm ID exposed by the game. When Forever hides realms
+(ID zero), server routing still applies. RP-PvP is distinct from RP, PvP and
+Normal. Unknown rules or faction keep the marketplace offline while Wyft
+retries. The local recipe browser still works. This filters compatible clients;
+the addon cannot authenticate a modified client's self-reported flags.
+
+Listings refresh every 20 seconds. Booking requests and status updates use addon whispers with
 listing and request IDs. Pending requests time out after 15 seconds;
 confirmed bookings exchange heartbeats every 20 seconds. Active listings
 and queues are session-only. If a message is lost, confirm with the other

@@ -1,11 +1,35 @@
 local _, W = ...
-local prefix, channel = "WYFT1", "WyftSummons"
+local prefix, channel
 local offers, queue = {}, {}
 local listings = {}
 W.activeOffers = listings
 W.offers, W.queue, W.capacity = offers, queue, 8
 local nextJoin, nextPing, serial = 0, 0, 0
 local active, me, realm, faction
+-- Forever can hide realm names and return realm ID 0. Never derive a
+-- character's ruleset from its current PvP flag, UI preset or realm name.
+local function scope()
+    local side=UnitFactionGroup("player")
+    if side~="Alliance" and side~="Horde" then return end
+    local rules,api=Enum and Enum.GameRule,C_GameRules
+    if not rules or not rules.RPRuleset or not rules.PvPRuleset or not api or not api.IsGameRuleActive then return end
+    local rp=api.IsGameRuleActive(rules.RPRuleset)
+    local pvp=api.IsGameRuleActive(rules.PvPRuleset)
+    local hc
+    if rules.HardcoreRuleset then hc=api.IsGameRuleActive(rules.HardcoreRuleset)
+    elseif api.IsHardcoreActive then hc=api.IsHardcoreActive() end
+    if type(rp)~="boolean" or type(pvp)~="boolean" or type(hc)~="boolean" then return end
+    local id=GetRealmID()
+    if type(id)~="number" or id<0 or id>9999999 or id%1~=0 then return end
+    local code=side:sub(1,1)..(rp and (pvp and "B" or "R") or (pvp and "P" or "N"))..(hc and "H" or "")
+    return "WYFT2"..code..id,"WyftBoard"..code,side
+end
+
+local function sameRealm(name)
+    local suffix=name:match("^.-%-(.*)$")
+    return not suffix or suffix:gsub("%s",""):lower()==realm:lower()
+end
+
 local function key(name)
     if not name:find("-", 1, true) then name = name .. "-" .. realm end
     return name:lower()
@@ -53,6 +77,7 @@ local function valid(text, size)
 end
 
 local function send(target, ...)
+    if not prefix or (target and not sameRealm(target)) then return false end
     local route = target and "WHISPER" or "CHANNEL"
     target = target or W.channelID
     if not target then return false end
@@ -70,21 +95,20 @@ end
 
 local function advertise(d)
     if not W.channelID then return end
-    -- Old clients understand A as a summon. Never expose other services as A.
     local ok
     if d.service == "summon" then
         ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
     else
         ok = send(nil, "S", faction, d.token, d.fare, #queue, d.zone, d.spot, d.service, d.spec)
         if ok and d.service == "craft" then
-            -- Separate packets keep 0.5.0 clients compatible with the listing.
+            -- Send links separately to stay within the packet limit.
             local links = W.tradePackets(d.spec)
             for i=1,#links,3 do
                 send(nil,"P",d.token,unpack(links,i,math.min(i+2,#links)))
             end
         end
     end
-    -- Optional presentation data: older clients can still read the original ad.
+    -- Optional presentation data.
     if ok then
         local success,ranks = pcall(W.skillSummary,d)
         local _,race = UnitRace("player")
@@ -98,6 +122,7 @@ local function advertise(d)
 end
 
 function W.start(spot, price, service, spec, meetingZone)
+    if not prefix then return W.notice("Cannot verify your faction, ruleset or realm. Marketplace offline.") end
     if not service then return W.notice("Choose a service before posting.") end
     if not W.canOffer(service) or (service ~= "craft" and W.services[service].class ~= select(2, UnitClass("player"))) then
         return W.notice("Your class cannot offer this service.")
@@ -256,7 +281,7 @@ function W.add(name,service)
             row = d
         end
     end
-    if not valid(name, 64) or not name:match("^[%a\128-\255][%a\128-\255%-%s]*$") or not enqueue(name, token(), true,row) then
+    if not valid(name, 64) or not sameRealm(name) or not name:match("^[%a\128-\255][%a\128-\255%-%s]*$") or not enqueue(name, token(), true,row) then
         W.notice("Use /wyft add Name while listed, with room for a new customer.")
     end
 end
@@ -309,7 +334,7 @@ end
 
 local declineCooldown, lookupCooldown = {}, {}
 local function receive(p, text, route, sender, _, language, localID, _, _, _, _, senderGUID)
-    if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
+    if not prefix or p ~= prefix or not valid(sender, 100) or sender == "" or not sameRealm(sender) or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
     local from, now = key(sender), GetTime()
     if text:sub(1,1)=="J" then
@@ -425,13 +450,32 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     end
 end
 
+-- The prefix is the mandatory scope on every packet, including whispers.
+-- Register only our own scope and never negotiate down to WYFT1.
+local function connectScope()
+    local ok,p,c,side=pcall(scope)
+    if not ok or not p or C_ChatInfo.RegisterAddonMessagePrefix(p)==false or
+        (C_ChatInfo.IsAddonMessagePrefixRegistered and not C_ChatInfo.IsAddonMessagePrefixRegistered(p)) then
+        W.scopeMissing=true
+        return
+    end
+    prefix,channel,faction=p,c,side
+    W.scopeMissing=nil
+    W.initOrders(send,key,token,identifier,valid,faction)
+    W.dirty=true
+end
+
 local function tick()
     local now = GetTime()
     if tradeRequest and tradeRequest.expires <= now then
         tradeRequest = nil
         W.notice("No profession link received. Ask the crafter to whisper their link or update Wyft.")
     end
-    if active then
+    if active and not prefix and now>=nextJoin then
+        connectScope()
+        if not prefix then nextJoin=now+5 end
+    end
+    if active and prefix then
         local id = GetChannelName(channel)
         if not W.channelID and id and id > 0 then
             for _,d in pairs(listings) do d.nextAd = 0 end
@@ -476,7 +520,7 @@ local function tick()
         nextPing = now + 20
         send(ride.row.name, "H", ride.id)
     end
-    W.orders.tick(now)
+    if prefix then W.orders.tick(now) end
     W.refresh()
 end
 
@@ -495,17 +539,17 @@ local capturePending
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         WyftDB = WyftDB or {history={}, completed=0, total=0}
-        realm = GetNormalizedRealmName() or GetRealmName():gsub("%s", "")
+        realm = (GetNormalizedRealmName() or GetRealmName() or ""):gsub("%s","")
         me, faction = key(UnitName("player")), UnitFactionGroup("player")
         W.class = select(2, UnitClass("player"))
         WyftDB.prices = WyftDB.prices or {}
         WyftDB.providers = WyftDB.providers or {}
         WyftDB.books = WyftDB.books or {}
-        W.initOrders(send,key,token,identifier,valid,faction)
+        WyftDB.orderHistory = WyftDB.orderHistory or {}
+        connectScope()
         if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
             WyftDB.prices.summon = WyftDB.price
         end
-        C_ChatInfo.RegisterAddonMessagePrefix(prefix)
         W.init()
         C_Timer.NewTicker(1, tick)
     elseif event == "CHAT_MSG_ADDON" then

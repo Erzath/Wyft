@@ -61,11 +61,18 @@ function widget:GetCenter() return 980,530 end
 function widget:StartMoving() self.dragging = true end
 function widget:StopMovingOrSizing() self.dragging = false end
 
-local function client(name, class, saved, fonts, profile, faction)
+local function client(name, class, saved, fonts, profile, faction, rules)
+    rules=rules or {}
     local w, objects = {sounds={}}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
-        GetNormalizedRealmName=function() return "Realm" end, UnitName=function() return name end,
+        GetNormalizedRealmName=function() return rules.realm or "Realm" end, UnitName=function() return name end,
+        GetRealmID=function() return rules.realmID or 42 end,
+        Enum={GameRule={RPRuleset="rp",PvPRuleset="pvp",HardcoreRuleset="hc"}},
+        C_GameRules={IsGameRuleActive=function(flag)
+            if rules.failed then error("unavailable") end
+            if rules.missing~=flag then return rules[flag]==true end
+        end},
         UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
         UnitLevel=function() return 57 end,
         GetItemCount=function(id,bank) assert(not bank);return id==4357 and 5 or 0 end,
@@ -119,7 +126,8 @@ local function client(name, class, saved, fonts, profile, faction)
             objects[#objects+1] = o
             return o
         end,
-        C_ChatInfo={RegisterAddonMessagePrefix=noop, SendAddonMessage=function(p, text, route, target)
+        C_ChatInfo={RegisterAddonMessagePrefix=function(p) assert(#p<=16); w.prefix=p;return true end, SendAddonMessage=function(p, text, route, target)
+            assert(p==w.prefix)
             assert(#text <= 250)
             packets[#packets+1] = {p,text,route,name,target}
             return 0
@@ -176,6 +184,58 @@ local function deliver()
         end
     end
     for _,w in pairs(clients) do w.refresh() end
+end
+
+do
+    -- Deliver across all simulated channels, even when the server would filter.
+    local function player(name,flags,side)
+        flags.realm,flags.realmID="",flags.realmID or 0
+        local w=client(name,"WARLOCK",nil,nil,nil,side,flags)
+        w.open("orders")
+        return w
+    end
+    local host=player("Host",{rp=true,pvp=true})
+    local peer=player("Peer",{rp=true,pvp=true})
+    local missing={missing="rp"}
+    local offline=player("Offline",missing)
+    local others={player("Normal",{}),player("Pvp",{pvp=true}),player("Rp",{rp=true}),
+        player("Hard",{rp=true,pvp=true,hc=true}),player("Other",{rp=true,pvp=true},"Horde"),
+        player("Realm",{rp=true,pvp=true,realmID=22}),player("Unknown",{rp=true,pvp=true},"Neutral"),
+        player("Failed",{failed=true}),offline}
+    assert(not offline.prefix and not offline.channelID)
+    offline.start("","0","summon")
+    assert(not next(offline.activeOffers) and #packets==0)
+    host.start("","0","summon")
+    assert(host.orders.post({spell=16729,crafts=1,fee=100,place="Forge",note="",mode=1,minutes=15}))
+    deliver()
+    assert(#peer.search("",0)==1 and next(peer.orders.available))
+    local function inject(p,name)
+        host.event(nil,"CHAT_MSG_ADDON",p,"R|1-1|"..host.activeOffers.summon.token,"WHISPER",name)
+        host.event(nil,"CHAT_MSG_ADDON",p,"JCC|"..host.orders.mine.id.."|1-2","WHISPER",name)
+        host.event(nil,"CHAT_MSG_ADDON",p,"A|Alliance|1-2|0|0|Zone|","CHANNEL",name,nil,nil,4)
+        host.event(nil,"CHAT_MSG_ADDON",p,"JO|Alliance|1-3|16729|1|0|1|50|Town|","CHANNEL",name,nil,nil,4)
+    end
+    for _,w in ipairs(others) do
+        assert(not next(w.offers) and not next(w.orders.available))
+        inject(w.prefix,"Peer")
+    end
+    inject("WYFT1","Peer")
+    inject(host.prefix,"Peer-Foreign")
+    assert(#host.queue==0 and host.orders.mine.state=="Open" and #packets==0)
+    assert(not next(host.offers) and not next(host.orders.available))
+    peer.book(peer.search("",0)[1])
+    peer.orders.claim(select(2,next(peer.orders.available)))
+    deliver()
+    assert(#host.queue==1 and peer.ride and peer.orders.claimed.state=="Claimed")
+    peer.event(nil,"CHAT_MSG_ADDON",others[2].prefix,"F|"..peer.ride.id,"WHISPER","Host")
+    host.event(nil,"CHAT_MSG_ADDON",others[5].prefix,"JRC|"..host.orders.mine.id.."|"..host.orders.mine.nonce,"WHISPER","Peer")
+    assert(peer.ride and host.orders.mine.state=="Claimed")
+    missing.missing=nil
+    now=now+6
+    offline.tick()
+    assert(offline.prefix==others[1].prefix and offline.channelID)
+    for name in pairs(clients) do clients[name]=nil end
+    now=0
 end
 
 do
@@ -253,7 +313,7 @@ do
     assert(#buyer.sounds==1 and #one.sounds==1)
     assert(not next(two.orders.available))
     local claim=one.orders.claimed
-    buyer.event(nil,"CHAT_MSG_ADDON","WYFT1","JRC|"..claim.id.."|"..claim.nonce,"WHISPER","Two")
+    buyer.event(nil,"CHAT_MSG_ADDON",buyer.prefix,"JRC|"..claim.id.."|"..claim.nonce,"WHISPER","Two")
     assert(buyer.orders.mine.peer=="One")
     one.click("Release claim")
     deliver()
@@ -413,7 +473,7 @@ driver.click("Ready check")
 driver.click("Quest log")
 assert(not pcall(driver.click,"Test"))
 driver.open("offer")
-a.event(nil,"CHAT_MSG_ADDON","WYFT1","F|"..a.ride.id,"WHISPER","Other")
+a.event(nil,"CHAT_MSG_ADDON",a.prefix,"F|"..a.ride.id,"WHISPER","Other")
 assert(a.ride and #a.db.history==0)
 a.click("Cancel")
 deliver()
@@ -457,7 +517,7 @@ a.tick()
 assert(not next(a.offers))
 -- Different channel, faction, malformed price, invalid control characters.
 local function ad(text, channel)
-    a.event(nil,"CHAT_MSG_ADDON","WYFT1",text,"CHANNEL","Outside",nil,nil,channel or 4)
+    a.event(nil,"CHAT_MSG_ADDON",a.prefix,text,"CHANNEL","Outside",nil,nil,channel or 4)
 end
 ad("A|Alliance|4-1|100|1|Tanaris|",5)
 ad("A|Horde|4-1|100|1|Tanaris|")
@@ -466,7 +526,7 @@ ad("A|Alliance|4-1|100|1|Tanaris|\n")
 assert(not next(a.offers))
 driver.channel=0
 driver.tick()
-assert(driver.joined=="WyftSummons" and not driver.channelID)
+assert(driver.joined=="WyftBoardAN" and not driver.channelID)
 driver.channel=4
 driver.tick()
 deliver()
@@ -630,7 +690,7 @@ local loaded = client("Custom","MAGE",ledger)
 loaded.window.scripts.OnDragStart()
 assert(not loaded.window.dragging and not loaded.button:IsShown() and loaded.window:GetScale()==1.05)
 for i=1,7 do
-    loaded.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|1-"..i.."|"..i.."|0|Zone|","CHANNEL","Warlock"..i,nil,nil,4)
+    loaded.event(nil,"CHAT_MSG_ADDON",loaded.prefix,"A|Alliance|1-"..i.."|"..i.."|0|Zone|","CHANNEL","Warlock"..i,nil,nil,4)
 end
 loaded.refresh()
 assert(#loaded.visibleListings()==6 and not ledger.display.listView)
@@ -647,7 +707,7 @@ assert(loaded.window:GetScale()==1 and loaded.button:IsShown() and not ledger.di
 assert(loaded.ride and ledger.prices.food=="1.25" and ledger.total==125 and ledger.completed==1)
 local crowd = client("Crowd","WARRIOR")
 for i=1,12 do
-    crowd.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|8-"..i.."|100|0|Town|","CHANNEL","Caster"..i,nil,nil,4)
+    crowd.event(nil,"CHAT_MSG_ADDON",crowd.prefix,"A|Alliance|8-"..i.."|100|0|Town|","CHANNEL","Caster"..i,nil,nil,4)
 end
 crowd.refresh()
 local firstSix = {}
@@ -705,7 +765,7 @@ missingArt = false
 do
     local many = client("Scroller","HUNTER")
     for i=1,500 do
-        many.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|9-"..i.."|"..(501-i).."|0|Town|","CHANNEL","Trader"..i,nil,nil,4)
+        many.event(nil,"CHAT_MSG_ADDON",many.prefix,"A|Alliance|9-"..i.."|"..(501-i).."|0|Town|","CHANNEL","Trader"..i,nil,nil,4)
     end
     many.refresh()
     many.click("List view")
@@ -785,7 +845,7 @@ patron.click("Alchemy")
 patron.click("Tailoring")
 local listing = patron.search("",100,false,"craft",nil,"t")[1]
 assert(listing.links.t == link)
-patron.event(nil,"CHAT_MSG_ADDON","WYFT1","M|"..listing.token.."|WARRIOR|57|-|t36/300|Human|2","CHANNEL","Stitch",nil,nil,4)
+patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"M|"..listing.token.."|WARRIOR|57|-|t36/300|Human|2","CHANNEL","Stitch",nil,nil,4)
 patron.refresh()
 for _,toggle in ipairs({"List view","Card view"}) do
     local row = patron.visibleListings()[1]
@@ -795,12 +855,12 @@ for _,toggle in ipairs({"List view","Card view"}) do
 end
 patron.input("Min. skill","250")
 assert(#patron.visibleListings()==0)
-patron.event(nil,"CHAT_MSG_ADDON","WYFT1","M|"..listing.token.."|WARRIOR|57|-|t250/300|Human|2","CHANNEL","Stitch",nil,nil,4)
+patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"M|"..listing.token.."|WARRIOR|57|-|t250/300|Human|2","CHANNEL","Stitch",nil,nil,4)
 patron.refresh()
 assert(#patron.visibleListings()==1)
 patron.input("Min. skill","")
 local function fakeLink(payload,guid)
-    patron.event(nil,"CHAT_MSG_ADDON","WYFT1","P|"..listing.token.."|"..payload,"CHANNEL","Stitch",nil,nil,4,nil,nil,nil,nil,guid)
+    patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"P|"..listing.token.."|"..payload,"CHANNEL","Stitch",nil,nil,4,nil,nil,nil,nil,guid)
 end
 fakeLink("item:123")
 fakeLink(link:gsub("12180","900"),"Player-1234-00000000")

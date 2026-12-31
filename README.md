@@ -58,7 +58,8 @@ LibSharedMedia. Your appearance settings are saved per character. Open
 `Wyft/Artwork/backdrop.html` to prepare a custom background in your browser.
 
 Wyft uses its own network. For your first test, bring a friend on the same
-realm and faction. See the [player guide](Wyft/README.md) for all commands.
+realm, ruleset and faction. Both players need compatible builds: 0.18.0-alpha
+and later use a separate network from 0.17.0. See the [player guide](Wyft/README.md).
 
 ## Review the rules
 
