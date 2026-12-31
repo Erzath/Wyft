@@ -10,6 +10,7 @@ local colors = { Teal="59e2c4", Blue="46baff", Amber="ffbe52", Violet="c0a0ff" }
 local function rgb(hex)
     return tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255
 end
+style.rgb = rgb
 
 local function hex(c, fallback)
     if type(c) ~= "table" then return fallback end
@@ -121,6 +122,51 @@ function style.background(win)
     style.rule:SetSize(688, 2)
 end
 
+function style.sidebar(frame,width,count)
+    local height = 58+count*46
+    frame:SetSize(width,height)
+    local wood = {}
+    -- Sample the board's bare wood and frame separately so the corner studs
+    -- stay round and the title artwork never appears in the sidebar.
+    local function slice(x,y,w,h,u,v,sw,sh)
+        local t = frame:CreateTexture(nil,"BACKGROUND")
+        t:SetPoint("TOPLEFT",x,-y)
+        t:SetSize(w,h)
+        t:SetTexture("Interface\\AddOns\\Wyft\\Board")
+        t:SetTexCoord(u/690,(u+sw)/690,v/601,(v+sh)/601)
+        wood[#wood+1] = t
+    end
+    for _,edge in ipairs({{0,0},{height-18,583}}) do
+        local y,v = unpack(edge)
+        slice(0,y,18,18,0,v,18,18)
+        slice(18,y,width-36,18,240,v,84,18)
+        slice(width-18,y,18,18,672,v,18,18)
+    end
+    slice(0,18,10,height-36,0,24,10,550)
+    slice(width-10,18,10,height-36,680,24,10,550)
+    slice(10,18,width-20,22,240,17,154,23)
+    for i=1,count do
+        slice(10,40+(i-1)*46,width-20,46,15+(i-1)%3*165,70,160,44)
+    end
+    local base = slab(frame,"BACKGROUND",0)
+    local surface = slab(frame,"BORDER",1)
+    local header = frame:CreateTexture(nil,"BORDER")
+    header:SetPoint("TOPLEFT",1,-1)
+    header:SetSize(width-2,37)
+    local rule = frame:CreateTexture(nil,"ARTWORK")
+    rule:SetPoint("TOPLEFT",1,-38)
+    rule:SetSize(width-2,2)
+    function style.paintSidebar(theme)
+        frame:SetBackdrop(theme == "classic" and style.classicBackdrop or nil)
+        for _,t in ipairs(wood) do t:SetShown(not flat and theme ~= "classic") end
+        for _,t in ipairs({base,surface,header,rule}) do t:SetShown(flat) end
+        base:SetColorTexture(0.035,0.04,0.05)
+        rule:SetColorTexture(rgb(accent))
+        surface:SetColorTexture(rgb(style.surfaceColor))
+        header:SetColorTexture(rgb(style.headerColor))
+    end
+end
+
 function style.line(t)
     lines[#lines+1] = t
 end
@@ -213,13 +259,11 @@ function style.apply(options)
     style.rule:SetShown(flat)
     style.header:SetShown(flat)
     style.rule:SetColorTexture(rgb(accent))
-    if match then
-        style.surface:SetColorTexture(rgb(hex(profile.bg,"161617")))
-        style.header:SetColorTexture(rgb(hex(profile.panel,"212124")))
-    else
-        style.surface:SetColorTexture(0.065,0.09,0.13)
-        style.header:SetColorTexture(0.095,0.14,0.19)
-    end
+    style.surfaceColor = match and hex(profile.bg,"161617") or "111721"
+    style.headerColor = match and hex(profile.panel,"212124") or "182431"
+    style.surface:SetColorTexture(rgb(style.surfaceColor))
+    style.header:SetColorTexture(rgb(style.headerColor))
+    style.paintSidebar(options.theme)
     for _,e in ipairs(labels) do
         local height, path = size, chosen or e.path
         if e.role:find("Large") then

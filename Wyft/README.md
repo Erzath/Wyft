@@ -1,4 +1,4 @@
-# Wyft 0.6.0 alpha
+# Wyft 0.7.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -43,7 +43,7 @@ Changes apply immediately and are saved per character.
   ping (default), Whisper, Ready check, Quest log and Muted. **Test** plays
   a preview using the game's sound effects volume. Only new incoming
   bookings trigger the alert, not manual additions or queue updates.
-- Browse starts with six cards in a 3×2 grid. Click **List view** in the footer
+- Browse starts with six cards in a 3×2 grid. Click **List view** above the filters
   for ten rows per page, or **Card view** to return. Wyft remembers the view
   per character. Changing views preserves the order of the listings.
 - Cards use still portraits when WoW can identify the player locally. Otherwise
@@ -60,9 +60,10 @@ Changes apply immediately and are saved per character.
 
 ## Browse and offer services
 
-Use `/wyft` to browse. **Travel** includes summons and portals. **Food & Water**
+Open `/wyft` to browse **All** services. Choose a category in the left sidebar.
+**Summons** shows Warlocks. **Travel** shows Mage portals. **Food & Water**
 includes food, water and combination bundles. Click **Any service** to narrow
-either category. **Lockpicking** lets you set a minimum skill, and **Crafting**
+those offers. **Lockpicking** lets you set a minimum skill, and **Crafting**
 lets you select a profession. Use **All** to browse across categories.
 You can also set a maximum price and search by service, destination or meeting point.
 
@@ -79,7 +80,7 @@ total for one booking:
 - **Mage portal:** click **Choose city**. Alliance destinations are Stormwind,
   Ironforge and Darnassus; Horde destinations are Orgrimmar, Undercity and
   Thunder Bluff. Unlearned spells are disabled when spellbook data is available.
-  Customers use **Travel → Any service** to choose a destination. The meeting
+  Customers use **Travel → All cities** to choose a destination. The meeting
   point is where the Mage casts the portal.
 - **Mage food or water:** enter the number of items, not stacks. For
   **Food + water**, entering `20` means 20 food **and** 20 water. Confirm

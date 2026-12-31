@@ -1,7 +1,7 @@
 local _, W = ...
 
 W.services = {
-    summon = {name="Summon", class="WARLOCK", category="travel", group=true},
+    summon = {name="Summon", class="WARLOCK", group=true},
     portal = {name="Portal", class="MAGE", category="travel", group=true},
     food = {name="Food", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
     water = {name="Water", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},

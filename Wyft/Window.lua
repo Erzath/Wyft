@@ -15,6 +15,8 @@ local profession, professionMenu, listCraft, craftSetup
 local serviceMenu, serviceFilter, refine, refineLabel
 local portalButton, portalLabel, destination
 local listings, viewToggle
+local sidebar, categoryTitle
+local sidebarWidth = 174
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -71,7 +73,7 @@ local function ink(text, value, secondary)
 end
 
 local function maxScale()
-    return math.floor(100 * math.min(UIParent:GetWidth()/690, UIParent:GetHeight()/601))
+    return math.floor(100 * math.min(UIParent:GetWidth()/(690+sidebarWidth), UIParent:GetHeight()/601))
 end
 
 local function placeWindow()
@@ -668,8 +670,6 @@ local function makeServiceMenu()
         reset()
     end
     local all = button(menu,5,5,144,"All services",function() selectService(nil) end)
-    local heading = label(menu,9,94,140,"GameFontNormalSmall")
-    heading:SetText("Portal to")
     local cities = {}
     for i=1,3 do
         cities[i] = button(menu,5,110+(i-1)*28,144,"",function(self)
@@ -692,7 +692,7 @@ local function makeServiceMenu()
         local provider = panel == "Drive"
         local travel = provider or filter == "travel"
         all:SetShown(not provider)
-        heading:SetShown(travel and not provider)
+        style.caption(all,travel and "All cities" or "All services")
         local entries = W.portalCities()
         for i,b in ipairs(cities) do
             local entry = entries[i]
@@ -702,21 +702,21 @@ local function makeServiceMenu()
                 style.caption(b,b.city)
                 b:SetEnabled(not provider or W.canPortal(b.city))
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT",5,-(provider and 5 or 110)-(i-1)*28)
+                b:SetPoint("TOPLEFT",5,-(provider and 5 or 33)-(i-1)*28)
             end
         end
         self:ClearAllPoints()
         self:SetPoint("TOPLEFT",provider and 174 or 209,-162)
         local n = 0
         for _,id in ipairs(W.categories) do
-            if not provider and W.services[id].category == filter then
+            if not travel and W.services[id].category == filter then
                 n = n+1
                 choices[n].service = id
                 style.caption(choices[n],W.services[id].name)
             end
         end
         for i,b in ipairs(choices) do b:SetShown(i <= n) end
-        self:SetSize(154,travel and ((provider and 7 or 112)+#entries*28) or 35+n*28)
+        self:SetSize(154,(provider and 7 or 35)+(travel and #entries or n)*28)
         self:Show()
     end
     return menu
@@ -800,7 +800,11 @@ local function show(tab)
         style.scan()
         style.apply(options)
     end
+    if tab == "Ride" and not win:IsShown() then
+        filter,serviceFilter,destination = nil,nil,nil
+    end
     panel = tab
+    win:SetClampRectInsets(panel == "Ride" and -sidebarWidth or 0,0,0,0)
     win:Show()
     for name, b in pairs(tabs) do b:SetEnabled(name ~= panel) end
     for name, group in pairs(controls) do
@@ -1010,18 +1014,22 @@ function W.refresh(paging)
     local grouped = panel == "Ride" and (filter == "travel" or filter == "supplies")
     refine:SetShown(browsingCrafts or grouped)
     refineLabel:SetShown(browsingCrafts or grouped)
-    refineLabel:SetText(browsingCrafts and "Profession" or destination and "Portal to" or "Service")
+    refineLabel:SetText(browsingCrafts and "Profession" or filter == "travel" and "Portal to" or "Service")
     style.caption(refine,browsingCrafts and (W.professions[profession] or "All professions")
-        or destination or (serviceFilter and W.services[serviceFilter].name or "Any service"))
+        or destination or filter == "travel" and "All cities" or (serviceFilter and W.services[serviceFilter].name or "Any service"))
     listCraft:SetShown(browsingCrafts and not ride)
     style.caption(listCraft,d and "Manage listing" or "List professions")
     search.hint:SetText(browsingCrafts and "Crafter or location" or "Search or pick location")
     local settingUp = panel == "Drive" and offering == "craft" and not d and not ride and #W.queue == 0
     craftSetup:SetShown(settingUp)
     if settingUp then craftSetup:update() end
-    for id,b in pairs(categories) do
-        b:SetShown(panel == "Ride")
-        b:SetEnabled(id ~= (filter or "all"))
+    if panel == "Ride" then
+        local selected = filter or "all"
+        categoryTitle:SetText(selected == "all" and "All services" or selected == "travel" and "Mage portals" or categories[selected]:GetText())
+        for id,b in pairs(categories) do
+            b:SetEnabled(id ~= selected)
+            b:paint()
+        end
     end
     skill:SetShown(panel == "Ride" and filter == "lock")
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
@@ -1029,7 +1037,6 @@ function W.refresh(paging)
     local configuring = panel == "Settings"
     viewToggle:SetShown(panel == "Ride")
     style.caption(viewToggle,options.listView and "Card view" or "List view")
-    feedback:SetWidth(panel == "Ride" and 345 or 468)
     if panel ~= "Ride" then listings:Hide() end
     settings:SetShown(configuring and not picker:IsShown())
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
@@ -1055,7 +1062,8 @@ function W.refresh(paging)
         detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "Click a character to view their profession. Recipes opens Wyft orders and whispers."
-            or filter == "travel" and "Choose a service or portal destination. Pick filters the meeting point."
+            or filter == "travel" and "Choose a portal destination. Pick filters where you meet the Mage."
+            or filter == "summon" and "Search or pick the location where you want a Warlock to summon you."
             or filter == "supplies" and "Choose food, water or both. The price covers the entire bundle."
             or "Price covers the listed service or bundle. Meet and pay the provider in game.")
     elseif panel == "Drive" then
@@ -1103,7 +1111,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.6.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.7.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1219,12 +1227,13 @@ local function makeWindow()
     classic = CreateFrame("Frame", nil, win, "BackdropTemplate")
     classic:SetAllPoints()
     classic:SetFrameLevel(win:GetFrameLevel())
-    classic:SetBackdrop({
+    style.classicBackdrop = {
         bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",
         tile=true, tileSize=32, edgeSize=28,
         insets={left=7, right=7, top=7, bottom=7},
-    })
+    }
+    classic:SetBackdrop(style.classicBackdrop)
     local title = label(win, 225, 14, 240, "GameFontNormalLarge")
     title:SetJustifyH("CENTER")
     title:SetText("Wyft Service Board")
@@ -1240,18 +1249,59 @@ local function makeWindow()
     end
 end
 
-local function makeControls()
-    local x = 18
-    for _,tab in ipairs({
-        {"all","All",80}, {"travel","Travel",124}, {"supplies","Food & Water",154},
-        {"lock","Lockpicking",142}, {"craft","Crafting",132},
-    }) do
+local function makeSidebar()
+    local sections = {
+        {"all","All","INV_Scroll_03"}, {"summon","Summons",icons.summon},
+        {"travel","Travel",icons.portal},
+        {"supplies","Food & Water",icons.combo}, {"lock","Lockpicking",icons.lock},
+        {"craft","Crafting",icons.craft},
+    }
+    sidebar = CreateFrame("Frame",nil,win,"BackdropTemplate")
+    sidebar:SetPoint("TOPRIGHT",win,"TOPLEFT",0,-46)
+    style.sidebar(sidebar,sidebarWidth,#sections)
+    local heading = label(sidebar,21,17,145,"GameFontNormalSmall")
+    heading:SetText("SERVICES")
+    for i,tab in ipairs(sections) do
         local id = tab[1]
         local value = id ~= "all" and id or nil
-        categories[id] = button(win,x,79,tab[3],tab[2],function() choose(value) end)
-        categories[id].wyftSelected = true
-        x = x+tab[3]+5
+        local b = CreateFrame("Button",nil,sidebar)
+        categories[id] = b
+        b:SetPoint("TOPLEFT",10,-40-(i-1)*46)
+        b:SetSize(sidebarWidth-20,46)
+        local bg = fill(b,0,0,0,0)
+        local marker = artwork(b,0,0,4)
+        marker:SetSize(4,46)
+        local icon = artwork(b,9,10,26)
+        icon:SetTexture("Interface\\Icons\\"..tab[3])
+        icon:SetTexCoord(0.07,0.93,0.07,0.93)
+        local text = b:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+        text:SetWidth(111)
+        text:SetWordWrap(false)
+        text:SetJustifyH("LEFT")
+        style.label(text,"button")
+        b:SetFontString(text)
+        b:SetText(tab[2])
+        function b:paint()
+            local active = not self:IsEnabled()
+            local tint = style.flat and style.accent or gold
+            local r,g,blue = style.rgb(tint)
+            marker:SetColorTexture(r,g,blue)
+            marker:SetShown(active)
+            bg:SetColorTexture(r,g,blue,active and 0.20 or self:IsMouseOver() and 0.10 or 0)
+            text:SetTextColor(style.rgb(active and tint or style.fg))
+            icon:SetShown(not options.noIcons)
+            text:ClearAllPoints()
+            text:SetPoint("LEFT",options.noIcons and 10 or 42,0)
+        end
+        b:SetScript("OnEnter",b.paint)
+        b:SetScript("OnLeave",b.paint)
+        b:SetScript("OnClick",function() choose(value) end)
     end
+    categoryTitle = label(win,22,84,470,"GameFontNormalLarge")
+end
+
+local function makeControls()
+    makeSidebar()
     offerLabel = label(win,22,85,135,"GameFontNormal")
     local offerX = 160
     for _, id in ipairs(W.categories) do
@@ -1296,7 +1346,7 @@ local function makeControls()
         if W.driver then W.stop() else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,booksButton,portalButton,portalLabel}}
+    controls = {Ride={sidebar,categoryTitle,search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,booksButton,portalButton,portalLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 
@@ -1308,7 +1358,7 @@ function W.init()
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow() end
     listings = W.makeListings(win,label,button,ink,action,icons)
-    viewToggle = button(win,374,561,110,"List view",function()
+    viewToggle = button(win,560,79,110,"List view",function()
         local offset = (page-1)*(options.listView and 10 or 6)
         options.listView = not options.listView
         page = math.floor(offset/(options.listView and 10 or 6))+1

@@ -40,6 +40,7 @@ widget.SetTextColor, widget.HookScript = noop, noop
 widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
 widget.SetTexture, widget.SetHighlightTexture, widget.SetTexCoord = noop, noop, noop
 widget.SetBackdrop, widget.SetShadowOffset = noop, noop
+widget.SetClampRectInsets, widget.SetFontString = noop, noop
 function widget:GetFrameLevel() return 1 end
 function widget:SetScale(v) self.scale = v end
 function widget:SetAtlas(v) self.atlas=v end
@@ -285,6 +286,7 @@ driver.resolve(driver.queue[1],false)
 driver.start("","0","summon")
 deliver()
 assert(#a.search("",0)==1)
+assert(#a.search("",0,false,"summon")==1 and #a.search("",0,false,"travel")==0)
 now=now+66
 a.tick()
 assert(not next(a.offers))
@@ -316,9 +318,7 @@ assert(not rogue.driver)
 rogue.start("Bank","1","summon")
 assert(not rogue.driver)
 -- Browsing summons must never select an outgoing service.
-rogue.click("Travel")
-rogue.click("Any service")
-rogue.click("Summon")
+rogue.click("Summons")
 rogue.open("offer")
 assert(not pcall(rogue.click,"Summon") and not pcall(rogue.click,"Choose service"))
 rogue.click("Lockpicking")
@@ -369,12 +369,10 @@ deliver()
 assert(#b.search("Stormwind",100,false,"portal")==1 and #b.search("Tanaris",100,false,"portal")==1)
 b.click("Travel")
 assert(#b.search("",100,false,"travel")==1 and #b.search("",100,false,"supplies")==0)
-b.click("Any service")
-b.click("Summon")
+b.click("Summons")
 assert(not pcall(b.click,"Book"))
-b.click("Summon")
-b.click("Portal")
-b.click("Portal")
+b.click("Travel")
+b.click("All cities")
 b.click("Ironforge")
 assert(not pcall(b.click,"Book"), "destination must match even when the meeting place matches")
 b.click("Ironforge")
@@ -422,6 +420,18 @@ assert(not a.offers["outside-realm"])
 -- An existing character can customize the board without losing service data.
 local ledger = {history={}, prices={food="1.25"}, total=125, completed=1}
 local custom = client("Custom","MAGE",ledger)
+assert(not pcall(custom.click,"All"))
+custom.click("Travel")
+custom.click("History")
+assert(not pcall(custom.click,"Food & Water"))
+custom.click("Browse")
+custom.click("All")
+custom.click("Crafting")
+custom.open("")
+custom.open("")
+assert(not pcall(custom.click,"All"))
+custom.click("Crafting")
+custom.click("All")
 local grip = custom.grip
 grip.scripts.OnMouseDown(grip,"LeftButton")
 custom.px,custom.py = 150+172.5,140-150.25
