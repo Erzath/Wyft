@@ -11,6 +11,20 @@ local skillLines = {
     [165]="l", [186]="m", [197]="t",
 }
 
+-- Only share ranks for the professions included in this listing.
+function W.skillSummary(row)
+    if row.service ~= "craft" or not GetProfessions or not GetProfessionInfo then return "-" end
+    local entries = {}
+    for _,slot in pairs({GetProfessions()}) do
+        local _,_,rank,cap,_,_,line = GetProfessionInfo(slot)
+        local code = skillLines[line]
+        if code and row.spec:find(code,1,true) and rank and cap and cap > 0 then
+            entries[#entries+1] = code .. rank .. "/" .. cap
+        end
+    end
+    return #entries > 0 and table.concat(entries,",") or "-"
+end
+
 -- Forever chat links use trade:Player-<realm>-<id>:<spell>:<skill line>.
 -- Keep the payload only. Never pass received chat markup to SetItemRef.
 function W.tradeCode(payload, owner)

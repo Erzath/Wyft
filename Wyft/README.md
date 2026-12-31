@@ -1,4 +1,4 @@
-# Wyft 0.5.4 alpha
+# Wyft 0.6.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -43,8 +43,16 @@ Changes apply immediately and are saved per character.
   ping (default), Whisper, Ready check, Quest log and Muted. **Test** plays
   a preview using the game's sound effects volume. Only new incoming
   bookings trigger the alert, not manual additions or queue updates.
-- Switch between eight compact rows and six taller rows, toggle service icons
-  and choose whether to sort by price or queue length first.
+- Browse starts with six cards in a 3×2 grid. Click **List view** in the footer
+  for ten rows per page, or **Card view** to return. Wyft remembers the view
+  per character. Changing views preserves the order of the listings.
+- Cards use still portraits when WoW can identify the player locally. Otherwise
+  they use a race portrait, class badge or service icon. Toggle **Portraits
+  and icons** in Options. Queue and history spacing is a separate setting.
+- Version 0.6+ providers share class, level, character GUID, race, sex and the
+  skill ranks of listed professions with the board. Older listings still work
+  with fewer details. Hover for full details or filter by profession to see
+  that profession's rank. These details do not affect ranking.
 - Show, hide or reset the minimap button. **Center window** returns the board
   to the middle of the screen.
 - **Restore defaults** resets display and sorting preferences, including both

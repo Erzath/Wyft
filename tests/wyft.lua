@@ -17,7 +17,7 @@ for method in ("SetPoint SetSize SetColorTexture SetAllPoints SetWidth SetJustif
     widget[method] = noop
 end
 function widget:CreateTexture() return frame() end
-function widget:CreateFontString() return frame() end
+function widget:CreateFontString() return frame(nil,nil,self) end
 function widget:SetScript(name, fn) self.scripts[name] = fn end
 function widget:SetText(text) self.text = text end
 function widget:GetText() return self.text end
@@ -38,10 +38,11 @@ function widget:GetRegions() end
 function widget:GetFontString() self.label=self.label or frame(); return self.label end
 widget.SetTextColor, widget.HookScript = noop, noop
 widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
-widget.SetTexture, widget.SetHighlightTexture = noop, noop
+widget.SetTexture, widget.SetHighlightTexture, widget.SetTexCoord = noop, noop, noop
 widget.SetBackdrop, widget.SetShadowOffset = noop, noop
 function widget:GetFrameLevel() return 1 end
 function widget:SetScale(v) self.scale = v end
+function widget:SetAtlas(v) self.atlas=v end
 function widget:GetScale() return self.scale end
 function widget:GetCenter() return 980,530 end
 function widget:StartMoving() self.dragging = true end
@@ -53,13 +54,21 @@ local function client(name, class, saved, fonts, profile, faction)
         time=function() return 1800000000 + now end, GetTime=function() return now end,
         GetNormalizedRealmName=function() return "Realm" end, UnitName=function() return name end,
         UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
+        UnitLevel=function() return 57 end,
+        UnitRace=function() return "Human","Human" end, UnitSex=function() return 3 end,
+        GetProfessions=function() return 1,2 end,
+        GetProfessionInfo=function(slot)
+            return "Trade",nil,slot==1 and 265 or 145,300,nil,nil,slot==1 and 164 or 171
+        end,
+        SetPortraitTexture=function(_,unit) w.portrait=unit; w.paints=(w.paints or 0)+1 end,
+        C_Texture={GetAtlasInfo=function() return true end},
         C_SpellBook={IsSpellKnown=function(id) return id ~= w.unlearned end},
         GetRealZoneText=function() return w.zone or "Tanaris" end, strsplit=split,
         GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return false end,
         JoinTemporaryChannel=function(channel) w.joined=channel end,
         InviteUnit=function(target) w.invited=target end, date=os.date,
         ChatFrame_SendTell=function(target) w.tell=target end,
-        UnitGUID=function() return "Player-1234-ABCD1234" end,
+        UnitGUID=function(unit) if unit=="player" or unit==w.nearby then return "Player-1234-ABCD1234" end end,
         SetItemRef=function(payload,text,mouse) w.opened={payload,text,mouse} end,
         C_TradeSkillUI={
             CanTradeSkillListLink=function() return not w.notReady end,
@@ -108,6 +117,13 @@ local function client(name, class, saved, fonts, profile, faction)
     w.event = objects[1].scripts.OnEvent
     w.event(nil,"PLAYER_LOGIN")
     w.open, w.db = env.SlashCmdList.WYFT, env.WyftDB
+    function w.visibleListings()
+        local found = {}
+        for _,o in ipairs(objects) do
+            if o.nameText and o:IsShown() then found[#found+1]=o end
+        end
+        return found
+    end
     function w.input(hint, value)
         for _,o in ipairs(objects) do
             if o.hint and o.hint.text == hint and o:IsShown() then
@@ -442,13 +458,35 @@ for i=1,7 do
     loaded.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|1-"..i.."|"..i.."|0|Zone|","CHANNEL","Warlock"..i,nil,nil,4)
 end
 loaded.refresh()
+assert(#loaded.visibleListings()==6 and not ledger.display.listView)
+loaded.click("List view")
+assert(#loaded.visibleListings()==7 and ledger.display.listView and not pcall(loaded.click,">"))
+loaded.click("Card view")
 loaded.click(">")
+assert(#loaded.visibleListings()==1)
 loaded.click("Book")
 assert(loaded.ride.row.fare==7)
 loaded.open("config")
 loaded.click("Restore defaults")
 assert(loaded.window:GetScale()==1 and loaded.button:IsShown() and not ledger.display.locked)
 assert(loaded.ride and ledger.prices.food=="1.25" and ledger.total==125 and ledger.completed==1)
+local crowd = client("Crowd","WARRIOR")
+for i=1,12 do
+    crowd.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|8-"..i.."|100|0|Town|","CHANNEL","Caster"..i,nil,nil,4)
+end
+crowd.refresh()
+local firstSix = {}
+for i,r in ipairs(crowd.visibleListings()) do firstSix[i]=r.item.name end
+assert(#firstSix==6)
+crowd.click("List view")
+assert(#crowd.visibleListings()==10)
+for i,name in ipairs(firstSix) do assert(crowd.visibleListings()[i].item.name==name) end
+crowd.click(">")
+local lastPage = crowd.visibleListings()
+assert(#lastPage==2)
+local eleventh = lastPage[1].item
+crowd.click("Card view")
+assert(#crowd.visibleListings()==6 and crowd.visibleListings()[5].item==eleventh)
 local media = {Naowh="Naowh.ttf",["PT Sans"]="PT.ttf",["Other Font"]="Other.ttf"}
 local ui = client("Styles","MAGE",{display={classic=true},history={},total=0,completed=0},media)
 assert(ui.db.display.theme=="classic")
@@ -515,6 +553,19 @@ assert(smith.driver.spec=="ab" and not smith.editRecipe("a","New"))
 deliver()
 assert(#buyer.search("blacksmith",225,false,"craft")==1)
 buyer.click("Crafting")
+local card = buyer.visibleListings()[1]
+assert(card.item.profile.class=="PRIEST" and card.who=="Priest  /  Level 57")
+assert(card.item.profile.skills.b=="265/300" and card.service.text:find("Alchemy 145/300"))
+assert(not buyer.portrait and card.face.atlas=="raceicon-human-female")
+buyer.nearby="target"
+buyer.dirty=true
+buyer.refresh()
+assert(buyer.portrait=="target")
+buyer.dirty=true
+buyer.refresh()
+assert(buyer.paints==1)
+buyer.click("List view")
+assert(card.face.atlas=="classicon-priest")
 buyer.click("Recipes")
 assert(packets[1][3]=="WHISPER")
 deliver()

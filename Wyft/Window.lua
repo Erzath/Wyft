@@ -14,6 +14,7 @@ local library, booksButton
 local profession, professionMenu, listCraft, craftSetup
 local serviceMenu, serviceFilter, refine, refineLabel
 local portalButton, portalLabel, destination
+local listings, viewToggle
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
     summon="Spell_Shadow_Twilight", portal="Spell_Arcane_PortalStormWind",
@@ -228,10 +229,10 @@ local function makeSettings()
         end)
         entries[i] = function() draw(); style.caption(control,value()) end
     end
-    option(2, "Listing spacing", "Use six taller rows or eight compact rows.",
+    option(2, "Queue and history spacing", "Use six taller rows or eight compact rows.",
         function() return options.roomy and "Roomy (6)" or "Compact (8)" end,
         function() options.roomy = not options.roomy end)
-    option(3, "Service icons", "Show a spell or item next to each listing.",
+    option(3, "Portraits and icons", "Show portraits, class badges and service icons.",
         function() return options.noIcons and "Icons hidden" or "Icons shown" end,
         function() options.noIcons = not options.noIcons end)
     option(4, "Preferred order", "Exact ties are always shuffled.",
@@ -853,28 +854,16 @@ local function makeRow()
     r.invite = button(r, 486, 8, 62, "Invite", function() action(r, 1) end)
     r.done = button(r, 548, 8, 60, "Done", function() action(r, 2) end)
     r.drop = button(r, 608, 8, 38, "X", function() action(r, 3) end)
-    r.book = button(r, 548, 8, 98, "Book", function() action(r, 2) end)
-    r.view = button(r, 461, 8, 74, "View", function() action(r, 1) end)
     local function remember() r.pressed = r.item end
-    for _, b in ipairs({r.invite, r.done, r.drop, r.book, r.view}) do
+    for _, b in ipairs({r.invite, r.done, r.drop}) do
         b:SetScript("OnMouseDown", remember)
     end
     r:EnableMouse(true)
-    r:SetScript("OnMouseDown",remember)
-    r:SetScript("OnMouseUp",function(_,mouse)
-        if mouse == "LeftButton" and panel == "Ride" and r.item and r.item.service == "craft"
-            and r:IsMouseOver() then action(r,1) end
-        r.pressed = nil
-    end)
     r:SetScript("OnEnter", function()
         if not r.item then return end
         GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
         GameTooltip:SetText(r.item.name)
         GameTooltip:AddLine(r.place, 1, 1, 1, true)
-        if panel == "Ride" then
-            if r.item.service == "craft" then GameTooltip:AddLine("Click to view this crafter's profession. Fee excludes materials.") end
-            GameTooltip:AddLine(options.fastest and "Queue first, then price. Ties shuffled." or "Price first, then queue. Ties shuffled.")
-        end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -907,8 +896,6 @@ layoutRow = function(r, i)
     move(r.invite, 476, 8)
     move(r.done, 538, 8)
     move(r.drop, 598, 8)
-    move(r.book, 538, 8)
-    move(r.view, 461, 8)
 end
 
 local function drawRow(r, item, index)
@@ -919,8 +906,6 @@ local function drawRow(r, item, index)
     r.invite:SetShown(drive)
     r.done:SetShown(drive)
     r.drop:SetShown(drive)
-    r.book:SetShown(panel == "Ride")
-    r.view:SetShown(panel == "Ride" and item.service == "craft")
     local title, sub, fare
     if drive then
         r.place = W.location(item.row)
@@ -931,18 +916,6 @@ local function drawRow(r, item, index)
         sub = (item.accepted and status or "Waiting") .. (item.manual and " (manual)" or "") .. "   /   " .. r.place
         fare = item.row.fare
         r.invite:SetEnabled(index == 1)
-    elseif panel == "Ride" then
-        r.place = W.location(item)
-        title = r.place
-        sub = item.name .. "   /   " .. (item.waiting == 0 and "No queue" or item.waiting .. " waiting")
-        if item.service == "craft" then
-            local selected = filter == "craft" and profession
-            title = item.name .. "   /   " .. (W.professions[selected] or W.professionNames(item.spec))
-            sub = item.zone .. (item.spot ~= "" and " - " .. item.spot or "") .. "   /   " .. item.waiting .. " waiting"
-        end
-        fare = item.fare
-        style.caption(r.book,item.service == "craft" and "Recipes" or "Book")
-        r.book:SetEnabled(not W.ride and not W.driver and #W.queue == 0)
     else
         r.place = item.place
         title = item.place
@@ -1026,8 +999,11 @@ function W.refresh(paging)
     network:SetText(panel == "Settings" and "Character settings" or
         W.channelID and not W.adFailed and color("a8e47a", "Channel joined") or
         color(gold, W.adFailed and "Send failed" or "Joining channel..."))
-    if not W.dirty then return end
-    W.dirty = false
+    if not W.dirty then
+        if not W.profileDirty then return end
+        paging = true -- metadata alone must not reshuffle tied listings
+    end
+    W.dirty,W.profileDirty = false,false
     if library:IsShown() then library:update(); return end
     local ride, d = W.ride, W.driver
     local browsingCrafts = panel == "Ride" and filter == "craft"
@@ -1051,6 +1027,10 @@ function W.refresh(paging)
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
     cancel:SetShown(panel == "Ride" and ride ~= nil)
     local configuring = panel == "Settings"
+    viewToggle:SetShown(panel == "Ride")
+    style.caption(viewToggle,options.listView and "Card view" or "List view")
+    feedback:SetWidth(panel == "Ride" and 345 or 468)
+    if panel ~= "Ride" then listings:Hide() end
     settings:SetShown(configuring and not picker:IsShown())
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
         widget:SetShown(not configuring)
@@ -1107,17 +1087,23 @@ function W.refresh(paging)
         ink(empty.hint, hint, true)
         empty.icon:SetShown(not options.noIcons)
     end
-    local count = options.roomy and 6 or 8
+    local count = panel == "Ride" and (options.listView and 10 or 6) or (options.roomy and 6 or 8)
     local pages = math.max(1, math.ceil(#results / count))
     page = math.min(page, pages)
-    for i, r in ipairs(rows) do
-        local index = (page-1)*count + i
-        if i <= count then drawRow(r, results[index], index) else r:Hide() end
+    if panel == "Ride" then
+        for _,r in ipairs(rows) do r:Hide() end
+        if #results == 0 then listings:Hide()
+        else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil) end
+    else
+        for i, r in ipairs(rows) do
+            local index = (page-1)*count + i
+            if i <= count then drawRow(r, results[index], index) else r:Hide() end
+        end
     end
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.5.4 alpha   /   Customize your board in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.6.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1321,6 +1307,14 @@ function W.init()
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow() end
+    listings = W.makeListings(win,label,button,ink,action,icons)
+    viewToggle = button(win,374,561,110,"List view",function()
+        local offset = (page-1)*(options.listView and 10 or 6)
+        options.listView = not options.listView
+        page = math.floor(offset/(options.listView and 10 or 6))+1
+        W.dirty = true
+        W.refresh(true)
+    end)
     empty = CreateFrame("Frame", nil, win)
     empty:SetAllPoints()
     empty.icon = artwork(empty, 321, 312, 48)

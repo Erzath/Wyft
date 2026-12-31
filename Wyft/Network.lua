@@ -57,6 +57,13 @@ local function advertise()
             end
         end
     end
+    -- Optional presentation data: older clients can still read the original ad.
+    if ok then
+        local success,ranks = pcall(W.skillSummary,d)
+        local _,race = UnitRace("player")
+        send(nil,"M",d.token,W.class,UnitLevel("player"),UnitGUID("player") or "-",success and ranks or "-",
+            race or "-",UnitSex("player") or 0)
+    end
     nextAd = GetTime() + (ok and 20 or 8)
     if W.adFailed ~= (not ok) then
         W.adFailed = not ok
@@ -256,6 +263,33 @@ function W.cancelTradeLink()
     tradeRequest = nil
 end
 
+local classes = {WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true,
+                 SHAMAN=true, MAGE=true, WARLOCK=true, DRUID=true}
+
+local races = {Human="human",Dwarf="dwarf",Gnome="gnome",NightElf="nightelf",
+               Orc="orc",Troll="troll",Tauren="tauren",Scourge="undead"}
+local function readProfile(row,class,level,guid,ranks,race,sex,owner)
+    if not classes[class] or not level or not level:match("^[1-9]%d?%d?$")
+        or not valid(guid,40) or (guid ~= "-" and not guid:match("^Player%-%d+%-%x+$"))
+        or not valid(ranks,90) or ranks == "" then return end
+    if type(owner)=="string" and owner:match("^Player%-") and owner~=guid then return end
+    local body = sex=="2" and "male" or sex=="3" and "female"
+    local face = races[race] and body and ("raceicon-" .. races[race] .. "-" .. body)
+    local old = row.profile
+    if old and old.class==class and old.level==level and old.guid==guid and old.ranks==ranks and old.face==face then return end
+    local skills = {}
+    if ranks ~= "-" then
+        if row.service ~= "craft" then return end
+        for entry in (ranks .. ","):gmatch("([^,]*),") do
+            local code,rank,cap = entry:match("^(%a)(%d%d?%d?)/([1-9]%d?%d?)$")
+            if not code or not row.spec:find(code,1,true) or skills[code] then return end
+            skills[code] = rank .. "/" .. cap
+        end
+    end
+    row.profile = {class=class,level=level,guid=guid,ranks=ranks,skills=skills,face=face}
+    W.profileDirty = true
+end
+
 local declineCooldown, lookupCooldown = {}, {}
 local function receive(p, text, route, sender, _, language, localID, _, _, _, _, senderGUID)
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
@@ -265,6 +299,10 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
         local old = offers[from]
+        if kind == "M" then
+            if old and old.token == id and not spec then readProfile(old,a,b,c,zone,spot,service,senderGUID) end
+            return
+        end
         if kind == "P" then
             if not old or old.service ~= "craft" or old.token ~= id or zone or not a then return end
             local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
@@ -296,7 +334,8 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
             end
             offers[from] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
                             zone=zone, spot=spot, expires=now+65, service=service, spec=spec,
-                            links=old and old.token == a and old.spec == spec and old.links or nil}
+                            links=old and old.token == a and old.spec == spec and old.links or nil,
+                            profile=old and old.token == a and old.spec == spec and old.profile or nil}
             W.dirty = true
         end
         return

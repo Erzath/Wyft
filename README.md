@@ -40,6 +40,8 @@ and behavior on busy realms still need player testing.
 3. Use `/wyft offer` to choose a service, meeting point and price. Customers choose
    a category in **Browse**, check the listing and click **Book**.
 
+Browse six player cards or click **List view** for ten listings per page.
+Hover over a listing for full service and profession details.
 Open **Options** or type `/wyft config` to choose Town board, Classic,
 Modern or Match UI. Match UI can pick up your active NaowhForever palette
 and fonts. Search and preview fonts registered by other addons through
@@ -56,6 +58,7 @@ realm and faction. See the [player guide](Wyft/README.md) for all commands.
 | [Crafting.lua](Wyft/Crafting.lua) | Profession imports, recipe selection and catalog searches. |
 | [Network.lua](Wyft/Network.lua) | Listing expiry, request IDs, sender checks, and queue order. |
 | [Window.lua](Wyft/Window.lua) | What a customer sees and how a provider is selected. |
+| [Listings.lua](Wyft/Listings.lua) | Card and list layouts, portraits and displayed skills. |
 | [Simulated clients](tests/wyft.lua) | Tie permutations, stale fares, cancellations, timeouts and booking flow. |
 
 Names identify who to contact. They don't determine ranking. Neither payment
