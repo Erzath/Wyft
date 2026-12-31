@@ -1,4 +1,4 @@
-# Wyft 0.17.0 alpha
+# Wyft 0.17.0
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -241,7 +241,7 @@ No name, donor status, creator flag, previous earnings or advertising frequency
 is a ranking input. The customer chooses the provider. Queue order is arrival
 order at the provider; only the first entry has an enabled Invite or Ready button.
 
-## Alpha limits
+## Known limits
 
 This build targets interfaces 16001 and 16002. Real-client channel delivery,
 party permissions and behavior at scale still need live testing. Listings

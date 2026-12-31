@@ -29,10 +29,10 @@ confirm completion. No additional addon is required.
 List multiple services at once with separate prices and a shared queue.
 For example, a Rogue can offer both Lockpicking and Engineering.
 
-**Alpha:** the simulated clients pass local tests. In-game discovery, invitations
+**Testing:** the simulated clients pass local tests. In-game discovery, invitations
 and behavior on busy realms still need player testing.
 
-[Download the alpha](https://github.com/Erzath/Wyft/releases) ·
+[Download the stable release](https://github.com/Erzath/Wyft/releases/latest) ·
 [CurseForge](https://www.curseforge.com/wow/addons/wyft-summons-portals-more) ·
 [First live test](Wyft/README.md#first-live-test) ·
 [Join Discord](https://erzath.github.io/Wyft/discord/) ·
