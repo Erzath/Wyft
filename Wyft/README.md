@@ -1,4 +1,4 @@
-# Wyft 0.12.0 alpha
+# Wyft 0.13.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -56,8 +56,10 @@ No media addon is required.
   a preview using the game's sound effects volume. Only new incoming
   bookings trigger the alert, not manual additions or queue updates.
 - Browse starts with six cards in a 3×2 grid. Click **List view** above the filters
-  for ten rows per page, or **Card view** to return. Wyft remembers the view
-  per character. Changing views preserves the order of the listings.
+  for ten rows at a time, or **Card view** to return. Scroll with the mouse
+  wheel or use the arrows to jump ten rows. Scrolling reuses the visible rows
+  and cached results without network requests or re-sorting. Wyft remembers
+  the view per character. Changing views preserves the order of the listings.
 - Cards use still portraits when WoW can identify the player locally. Otherwise
   they use a race portrait, class badge or service icon. Toggle **Portraits
   and icons** in Options. Queue and history spacing is a separate setting.

@@ -42,12 +42,15 @@ and behavior on busy realms still need player testing.
 3. Use `/wyft offer` to choose a service, meeting point and price. Customers choose
    a category in **Browse**, check the listing and click **Book**.
 
-Browse six player cards or click **List view** for ten listings per page.
+Browse six player cards or click **List view** to scroll ten cached rows at a time.
+Filter by meeting location or minimum profession skill. Right-click a listing
+to bookmark, rate or avoid the provider privately on this character.
 Hover over a listing for full service and profession details.
 Open **Options** or type `/wyft config` to choose Town board, Classic,
 Modern or Match UI. Match UI can pick up your active NaowhForever palette
 and fonts. Search and preview fonts registered by other addons through
-LibSharedMedia. Your appearance settings are saved per character.
+LibSharedMedia. Your appearance settings are saved per character. Open
+`Wyft/Artwork/backdrop.html` to prepare a custom background in your browser.
 
 Wyft uses its own network. For your first test, bring a friend on the same
 realm and faction. See the [player guide](Wyft/README.md) for all commands.

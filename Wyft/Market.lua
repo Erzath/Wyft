@@ -58,7 +58,7 @@ function W.description(row)
     return name .. " x" .. row.spec .. (row.service == "combo" and " each" or "")
 end
 
--- Rank only public service attributes. Shuffle before a stable insertion sort
+-- Rank only public service attributes. Save the shuffled position for ties
 -- so exact ties never depend on names, table iteration or message order.
 function W.rank(rows, fastest, random)
     random = random or math.random
@@ -68,17 +68,13 @@ function W.rank(rows, fastest, random)
     end
     local first, second = "fare", "waiting"
     if fastest then first, second = second, first end
-    for i = 2, #rows do
-        local row, j = rows[i], i
-        while j > 1 do
-            local prev = rows[j - 1]
-            if prev[first] < row[first] or
-               (prev[first] == row[first] and prev[second] <= row[second]) then break end
-            rows[j] = prev
-            j = j - 1
-        end
-        rows[j] = row
-    end
+    local shuffled = {}
+    for i,row in ipairs(rows) do shuffled[row] = i end
+    table.sort(rows,function(a,b)
+        if a[first]~=b[first] then return a[first]<b[first] end
+        if a[second]~=b[second] then return a[second]<b[second] end
+        return shuffled[a]<shuffled[b]
+    end)
     return rows
 end
 

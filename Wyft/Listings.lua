@@ -142,11 +142,12 @@ local function layout(r,i,compact,hideIcons)
     end
 end
 
-function W.makeListings(parent,label,button,ink,action,icons,openLocation)
+function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll)
     local board = CreateFrame("Frame",nil,parent)
     board:SetPoint("TOPLEFT",21,-212)
     board:SetSize(648,341)
     board:Hide()
+    board:SetScript("OnMouseWheel",function(_,delta) scroll(-delta) end)
     local header = CreateFrame("Frame",nil,board)
     header:SetAllPoints()
     local columns = {}
@@ -215,24 +216,35 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation)
         r:SetScript("OnLeave",function() GameTooltip:Hide() end)
     end
 
-    function board:draw(results,first,options,selected,customArt,minimum)
+    function board:draw(results,first,options,selected,customArt,minimum,scrollOnly)
         local compact = options.listView == true
         local changed = self.compact ~= compact or self.theme ~= options.theme or self.noIcons ~= options.noIcons or self.customArt ~= customArt
         self.customArt = customArt
         self.compact,self.theme,self.noIcons = compact,options.theme,options.noIcons
-        self:Show()
-        header:SetShown(compact)
-        if compact then for _,col in ipairs(columns) do ink(col[1],col[2],true) end end
-        for i,r in ipairs(pool) do
+        if not scrollOnly then
+            self:Show()
+            self:EnableMouseWheel(compact)
+            header:SetShown(compact)
+            if compact then for _,col in ipairs(columns) do ink(col[1],col[2],true) end end
+        end
+        -- A circular pool keeps overlapping rows bound to the same player.
+        -- A one-line scroll repaints just the entering row.
+        for i=1,#pool do
+            local r = pool[compact and ((first+i-2)%#pool+1) or i]
             if changed then
                 r.theme = options.theme
                 r.customArt = customArt
                 layout(r,i,compact,options.noIcons)
+            elseif compact and r.slot ~= i then
+                place(r,0,21+(i-1)*32)
+                r.surface:SetColorTexture((not style.flat and r.theme~="classic") and 0.25 or 0.7,0.35,0.3,i%2==0 and 0.13 or 0.025)
             end
+            r.slot = i
             local item = (compact or i<=6) and results[first+i-1] or nil
+            local repaint = not scrollOnly or changed or r.item~=item
             r.item=item
-            r:SetShown(item~=nil)
-            if item then
+            if repaint then r:SetShown(item~=nil) end
+            if item and repaint then
                 local p = item.profile
                 local craft = item.service=="craft"
                 local code = craft and (selected or (minimum and minimum>0 and W.qualifiedProfession(item,nil,minimum)))

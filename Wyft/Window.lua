@@ -17,6 +17,7 @@ local profession, professionMenu, listCraft, craftSetup
 local serviceMenu, serviceFilter, refine, refineLabel
 local portalButton, portalLabel, destination
 local listings, viewToggle
+local listOffset = 0
 local sidebar, categoryTitle
 local providerMenu, providerFilter, providerMode
 local sidebarWidth = 174
@@ -147,7 +148,7 @@ local function rememberWindow()
 end
 
 local function reset()
-    page, W.dirty = 1, true
+    page, listOffset, W.dirty = 1, 0, true
     W.refresh()
 end
 
@@ -844,7 +845,29 @@ local function show(tab)
     if panel ~= "Settings" then W.connect() end
 end
 
+local function drawList(offset,scrollOnly)
+    local last = math.max(0,#results-10)
+    offset = math.max(0,math.min(last,offset))
+    if scrollOnly and offset==listOffset then return end
+    listOffset = offset
+    if #results>0 then
+        listings:draw(results,offset+1,options,filter=="craft" and profession or nil,
+            listings.hasArt,filter=="craft" and tonumber(craftSkill:GetText()),scrollOnly)
+    else listings:Hide() end
+    counter:SetText(#results==0 and "0" or (offset+1).."-"..math.min(#results,offset+10).." / "..#results)
+    previous:SetEnabled(offset>0)
+    following:SetEnabled(offset<last)
+end
+
+local function scrollList(delta)
+    if panel~="Ride" or not options.listView or providerMenu:IsShown() or locationMenu:IsShown()
+       or serviceMenu:IsShown() or professionMenu:IsShown() then return end
+    GameTooltip:Hide()
+    drawList(listOffset+delta,true)
+end
+
 local function changePage(delta)
+    if panel=="Ride" and options.listView then return scrollList(delta*10) end
     page = page + delta
     W.dirty = true
     W.refresh(true)
@@ -1029,7 +1052,7 @@ end
 function W.refresh(paging)
     if not win or not win:IsShown() then return end
     if panel=="Ride" and localZone and browseZone~=GetRealZoneText() then
-        browseZone,browseSpot,page,W.dirty = GetRealZoneText(),nil,1,true
+        browseZone,browseSpot,page,listOffset,W.dirty = GetRealZoneText(),nil,1,0,true
     end
     network:SetText(panel == "Settings" and "Character settings" or
         W.channelID and not W.adFailed and color("a8e47a", "Channel joined") or
@@ -1075,6 +1098,7 @@ function W.refresh(paging)
     if panel ~= "Ride" then listings:Hide() end
     local editing = design:IsShown()
     local customArt = not editing and design:apply()
+    listings.hasArt = customArt
     settings:SetShown(configuring and not picker:IsShown() and not editing)
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
         widget:SetShown(not configuring)
@@ -1139,7 +1163,8 @@ function W.refresh(paging)
     page = math.min(page, pages)
     if panel == "Ride" then
         for _,r in ipairs(rows) do r:Hide() end
-        if #results == 0 then listings:Hide()
+        if options.listView then drawList(listOffset)
+        elseif #results == 0 then listings:Hide()
         else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil,customArt,browsingCrafts and tonumber(craftSkill:GetText())) end
     else
         for i, r in ipairs(rows) do
@@ -1147,10 +1172,12 @@ function W.refresh(paging)
             if i <= count then drawRow(r, results[index], index) else r:Hide() end
         end
     end
-    counter:SetText(page .. " / " .. pages)
-    previous:SetEnabled(page > 1)
-    following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.12.0 alpha   /   Customize in Options"))
+    if panel~="Ride" or not options.listView then
+        counter:SetText(page .. " / " .. pages)
+        previous:SetEnabled(page > 1)
+        following:SetEnabled(page < pages)
+    end
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.13.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1430,11 +1457,12 @@ function W.init()
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow() end
-    listings = W.makeListings(win,label,button,listingInk,action,icons,function() locationFilter:Click() end)
+    listings = W.makeListings(win,label,button,listingInk,action,icons,function() locationFilter:Click() end,scrollList)
     viewToggle = button(win,560,79,110,"List view",function()
-        local offset = (page-1)*(options.listView and 10 or 6)
+        local offset = options.listView and listOffset or (page-1)*6
         options.listView = not options.listView
-        page = math.floor(offset/(options.listView and 10 or 6))+1
+        listOffset = offset
+        page = math.floor(offset/6)+1
         W.dirty = true
         W.refresh(true)
     end)
@@ -1446,9 +1474,10 @@ function W.init()
     empty.hint = label(empty, 45, 406, 600)
     empty.heading:SetJustifyH("CENTER")
     empty.hint:SetJustifyH("CENTER")
-    feedback = label(win, 20, 568, 468, "GameFontHighlightSmall")
-    previous = button(win, 495, 561, 46, "<", function() changePage(-1) end)
-    counter = label(win, 557, 568, 62)
+    feedback = label(win, 20, 568, 395, "GameFontHighlightSmall")
+    previous = button(win, 422, 561, 46, "<", function() changePage(-1) end)
+    counter = label(win, 471, 568, 148,"GameFontHighlightSmall")
+    counter:SetJustifyH("CENTER")
     following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
     settings = makeSettings()

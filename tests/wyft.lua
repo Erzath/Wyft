@@ -8,6 +8,7 @@ end
 
 local function noop() end
 local widget = {}
+function widget:EnableMouseWheel(enabled) self.wheel=enabled end
 local function frame(_, name, parent)
     local obj = setmetatable({scripts={}, visible=true, parent=parent}, {__index=widget})
     if name then obj.name = name end
@@ -130,6 +131,7 @@ local function client(name, class, saved, fonts, profile, faction)
         for _,o in ipairs(objects) do
             if o.nameText and o:IsShown() then found[#found+1]=o end
         end
+        table.sort(found,function(a,b) return a.slot<b.slot end)
         return found
     end
     function w.input(hint, value)
@@ -530,12 +532,22 @@ assert(#firstSix==6)
 crowd.click("List view")
 assert(#crowd.visibleListings()==10)
 for i,name in ipairs(firstSix) do assert(crowd.visibleListings()[i].item.name==name) end
+local firstRows = crowd.visibleListings()
+local viewport = firstRows[1].parent
+assert(viewport.wheel)
+local searchBefore,packetCount = crowd.search,#packets
+crowd.search=function() error("scroll must not rescan offers") end
+viewport.scripts.OnMouseWheel(viewport,-1)
+assert(crowd.visibleListings()[1]==firstRows[2] and crowd.visibleListings()[10]==firstRows[1])
+viewport.scripts.OnMouseWheel(viewport,1)
+assert(crowd.visibleListings()[1].item.name==firstSix[1])
 crowd.click(">")
 local lastPage = crowd.visibleListings()
-assert(#lastPage==2)
-local eleventh = lastPage[1].item
+assert(#lastPage==10 and lastPage[1]==firstRows[3] and not pcall(crowd.click,">"))
+assert(#packets==packetCount)
+crowd.search=searchBefore
 crowd.click("Card view")
-assert(#crowd.visibleListings()==6 and crowd.visibleListings()[5].item==eleventh)
+assert(#crowd.visibleListings()==6 and crowd.visibleListings()[3].item.name==firstSix[3] and not viewport.wheel)
 -- Artwork and listing text work without any media libraries.
 crowd.click("Options")
 crowd.click("Listing appearance")
@@ -565,6 +577,24 @@ crowd.click("Save appearance")
 crowd.click("Cancel")
 assert(not crowd.db.display.art)
 missingArt = false
+-- Scrolling through a larger marketplace must keep a fixed widget pool.
+do
+    local many = client("Scroller","HUNTER")
+    for i=1,500 do
+        many.event(nil,"CHAT_MSG_ADDON","WYFT1","A|Alliance|9-"..i.."|"..(501-i).."|0|Town|","CHANNEL","Trader"..i,nil,nil,4)
+    end
+    many.refresh()
+    many.click("List view")
+    local pool = {}
+    for _,r in ipairs(many.visibleListings()) do pool[r]=true end
+    local view = many.visibleListings()[1].parent
+    local messages = #packets
+    many.search = function() error("wheel caused a search") end
+    for i=1,495 do view.scripts.OnMouseWheel(view,-1) end
+    for i,r in ipairs(many.visibleListings()) do assert(pool[r] and r.item.fare==490+i) end
+    assert(#packets==messages)
+    clients.Scroller=nil
+end
 local media = {Naowh="Naowh.ttf",["PT Sans"]="PT.ttf",["Other Font"]="Other.ttf"}
 local ui = client("Styles","MAGE",{display={classic=true},history={},total=0,completed=0},media)
 assert(ui.db.display.theme=="classic")
