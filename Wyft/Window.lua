@@ -4,6 +4,7 @@ local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
 local search, maximum, order, price, toggle
 local locationMenu, meeting, meetingZone, landmark = nil, nil, nil, ""
+local locationFilter, browseZone, browseSpot, localZone, craftSkill
 local categories, filter, offering, spec, skill = {}, nil, nil, nil, nil
 local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
@@ -414,8 +415,9 @@ local function makeLocationMenu()
     local function selectPlace(value)
         close()
         if panel == "Ride" then
-            local place = zone or GetRealZoneText() or ""
-            search:SetText(place .. (value == "" and "" or " - " .. value))
+            localZone = not zone and value==""
+            browseZone = zone or GetRealZoneText()
+            browseSpot = value ~= "" and value or nil
         else
             meetingZone, landmark = zone or (value ~= "" and GetRealZoneText() or nil), value
         end
@@ -437,6 +439,13 @@ local function makeLocationMenu()
     local function chooseEntry(self)
         local value = self.value
         if stage == 1 then
+            if value == "Clear location" then
+                localZone,browseZone,browseSpot = nil,nil,nil
+                close()
+                reset()
+                return
+            end
+            if value == "My zone" then selectPlace(""); return end
             if value ~= "Current zone" then
                 continent = value
                 draw(2)
@@ -471,6 +480,9 @@ local function makeLocationMenu()
             zone, continent = nil, nil
             heading:SetText("1. Choose a continent or use your current zone")
             values = {"Eastern Kingdoms","Kalimdor","Current zone"}
+            if panel == "Ride" then
+                values[4],values[5] = "My zone","Clear location"
+            end
         elseif step == 2 then
             zone = nil
             heading:SetText("2. " .. continent .. "  /  Choose a zone")
@@ -500,6 +512,7 @@ local function makeLocationMenu()
     function menu:open()
         if self:IsShown() then close(); return end
         search:ClearFocus()
+        craftSkill:ClearFocus()
         spec:ClearFocus()
         price:ClearFocus()
         draw(1)
@@ -942,12 +955,15 @@ end
 
 function W.refresh(paging)
     if not win or not win:IsShown() then return end
+    if panel=="Ride" and localZone and browseZone~=GetRealZoneText() then
+        browseZone,browseSpot,page,W.dirty = GetRealZoneText(),nil,1,true
+    end
     network:SetText(panel == "Settings" and "Character settings" or
         W.channelID and not W.adFailed and color("a8e47a", "Channel joined") or
         color(gold, W.adFailed and "Send failed" or "Joining channel..."))
     if not W.dirty then
         if not W.profileDirty then return end
-        paging = true -- metadata alone must not reshuffle tied listings
+        paging = not (panel=="Ride" and filter=="craft" and craftSkill:GetText()~="")
     end
     W.dirty,W.profileDirty = false,false
     local ride, d = W.ride, W.activeOffers[panel == "Ride" and "craft" or offering]
@@ -960,7 +976,7 @@ function W.refresh(paging)
         or destination or filter == "travel" and "All cities" or (serviceFilter and W.services[serviceFilter].name or "Any service"))
     listCraft:SetShown(browsingCrafts and not ride)
     style.caption(listCraft,d and "Manage listing" or "List professions")
-    search.hint:SetText(browsingCrafts and "Crafter or location" or "Search or pick location")
+    style.caption(locationFilter,browseZone and ((localZone and "My zone: " or "") .. (browseSpot or browseZone)) or "Any location")
     local preparing = panel == "Drive" and offering == "craft" and not d and not ride
     local settingUp = preparing and (#W.queue == 0 or not showQueue)
     queueToggle:SetShown(preparing and #W.queue > 0)
@@ -977,6 +993,8 @@ function W.refresh(paging)
     end
     skill:SetShown(panel == "Ride" and filter == "lock")
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
+    craftSkill:SetShown(browsingCrafts)
+    craftSkill.hint:SetShown(browsingCrafts)
     cancel:SetShown(panel == "Ride" and ride ~= nil)
     local configuring = panel == "Settings"
     viewToggle:SetShown(panel == "Ride")
@@ -997,18 +1015,18 @@ function W.refresh(paging)
     if panel == "Ride" then
         local cap = maximum:GetText()
         local limit = cap == "" and math.huge or W.price(cap)
-        local minimum = filter == "lock" and skill:GetText() or ""
+        local minimum = filter == "lock" and skill:GetText() or browsingCrafts and craftSkill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
-        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination) end
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination,browseZone,browseSpot) end
         local message = #results .. " matches   /   Exact ties shuffled"
-        if not validSkill then message = "Enter the skill required for your lock."
+        if not validSkill then message = "Enter a numeric minimum skill."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
         summary:SetText(ride and color(style.flat and style.accent or gold, ride.status .. "   /   " .. ride.row.name .. "   /   " .. W.money(ride.row.fare)) or message)
         detail:SetText(ride and W.location(ride.row) or browsingCrafts and d and
             ("Your active listing: " .. W.location(d)) or filter == "craft" and
             "View opens the profession. Whisper the crafter to arrange items and materials."
-            or filter == "travel" and "Choose a portal destination. Pick filters where you meet the Mage."
+            or filter == "travel" and "Choose a portal destination. Location filters where you meet the Mage."
             or filter == "summon" and "Search or pick the location where you want a Warlock to summon you."
             or filter == "supplies" and "Choose food, water or both. The price covers the entire bundle."
             or "Price covers the listed service or bundle. Meet and pay the provider in game.")
@@ -1047,7 +1065,7 @@ function W.refresh(paging)
     if panel == "Ride" then
         for _,r in ipairs(rows) do r:Hide() end
         if #results == 0 then listings:Hide()
-        else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil,customArt) end
+        else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil,customArt,browsingCrafts and tonumber(craftSkill:GetText())) end
     else
         for i, r in ipairs(rows) do
             local index = (page-1)*count + i
@@ -1057,7 +1075,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.9.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.10.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1066,6 +1084,7 @@ local function choose(id)
     locationMenu:Hide()
     filter,serviceFilter,destination = id,nil,nil
     skill:ClearFocus()
+    craftSkill:ClearFocus()
     reset()
 end
 
@@ -1254,7 +1273,7 @@ local function makeSidebar()
         b:SetScript("OnLeave",b.paint)
         b:SetScript("OnClick",function() choose(value) end)
     end
-    categoryTitle = label(win,22,84,470,"GameFontNormalLarge")
+    categoryTitle = label(win,22,84,179,"GameFontNormalLarge")
 end
 
 local function makeControls()
@@ -1273,10 +1292,10 @@ local function makeControls()
         end
     end
     local function openLocation() serviceMenu:Hide(); professionMenu:Hide(); locationMenu:open() end
-    search = input(22, 134, "Search or pick location", 160, "", reset)
-    local browseLocation = button(win,158,135,55,"Pick",openLocation)
-    refineLabel = label(win,218,119,108,"GameFontNormalSmall")
-    refine = button(win,216,135,112,"Any service",function()
+    search = input(22, 164, "Search listings", 160, "", reset)
+    locationFilter = button(win,357,79,197,"Any location",openLocation)
+    refineLabel = label(win,194,119,130,"GameFontNormalSmall")
+    refine = button(win,192,135,132,"Any service",function()
         if filter == "craft" then professionMenu:open() else serviceMenu:open() end
     end)
     listCraft = button(win,518,162,152,"List professions",function()
@@ -1284,7 +1303,8 @@ local function makeControls()
         chooseOffer("craft")
     end)
     skill = input(220, 100, "Min. skill", 3, "", reset)
-    maximum = input(332, 134, "Max gold (optional)", 8, "", reset)
+    craftSkill = input(330,68,"Min. skill",3,"",reset)
+    maximum = input(401,77,"Max gold",8,"",reset)
     order = button(win, 482, 135, 188, "Lowest price first", function(self)
         options.fastest = not options.fastest
         style.caption(self,options.fastest and "Shortest queue first" or "Lowest price first")
@@ -1307,7 +1327,7 @@ local function makeControls()
         if W.activeOffers[offering] then W.stop(offering) else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={sidebar,categoryTitle,search,browseLocation,maximum,order,skill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,portalButton,portalLabel}}
+    controls = {Ride={sidebar,categoryTitle,search,locationFilter,maximum,order,skill,craftSkill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,portalButton,portalLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 
@@ -1318,7 +1338,7 @@ function W.init()
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow() end
-    listings = W.makeListings(win,label,button,listingInk,action,icons)
+    listings = W.makeListings(win,label,button,listingInk,action,icons,function() locationFilter:Click() end)
     viewToggle = button(win,560,79,110,"List view",function()
         local offset = (page-1)*(options.listView and 10 or 6)
         options.listView = not options.listView

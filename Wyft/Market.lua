@@ -87,17 +87,28 @@ function W.location(row)
     return W.description(row) .. "  /  " .. place
 end
 
-function W.search(query, limit, fastest, category, minSkill, profession, destination)
+function W.qualifiedProfession(row,profession,minimum)
+    if not minimum or minimum == 0 then return profession or row.spec:sub(1,1) end
+    local ranks = row.profile and row.profile.skills
+    if not ranks then return end
+    for code in (profession or row.spec):gmatch(".") do
+        if (tonumber(ranks[code]) or -1) >= minimum then return code end
+    end
+end
+
+function W.search(query, limit, fastest, category, minSkill, profession, destination, zone, spot)
     local rows = {}
+    local term = query:lower()
     for _, row in pairs(W.offers) do
         if (not category or category == row.service or category == W.services[row.service].category)
+           and (not zone or row.zone == zone) and (not spot or row.spot == spot)
            and (category ~= "craft" or not profession or row.spec:find(profession,1,true))
+           and (category ~= "craft" or W.qualifiedProfession(row,profession,minSkill))
            and (category ~= "portal" or not destination or row.spec:lower() == destination:lower()
                 or (destination == "Stormwind" and row.spec:lower() == "stormwind city"))
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
-           and (W.location(row):lower():find(query:lower(), 1, true)
-                or (row.service == "craft" and row.name:lower():find(query:lower(),1,true))) then
+           and (term == "" or W.location(row):lower():find(term, 1, true) or row.name:lower():find(term,1,true)) then
             rows[#rows + 1] = row
         end
     end

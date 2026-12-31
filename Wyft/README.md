@@ -1,4 +1,4 @@
-# Wyft 0.9.0 alpha
+# Wyft 0.10.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -82,8 +82,13 @@ Use `/wyft offer` and click the service you want to provide, even if your
 class has only one choice. Browse filters never select your offer. The meeting
 point defaults to your current zone. Click **Location...** and pick a continent,
 zone and dungeon, raid or landmark. **Current zone** skips the first two steps.
-Choose **Zone only** for no landmark or **Other** to type one. On Browse, **Pick**
-fills the search box; clear it to see all locations. Check the preview, then click
+Choose **Zone only** for no landmark or **Other** to type one. On Browse, click
+**Any location** or the **Location** header. **My zone** follows zone changes;
+choose a continent and zone for a fixed destination. **Clear location** removes
+the filter. This matches advertised meeting points, not actual distance.
+For crafting, select a profession and enter **Min. skill** (e.g. Blacksmithing,
+250). A positive minimum excludes unreported ranks and doesn't verify recipes.
+Check the preview, then click
 the named post button (for example, **Post Lockpicking**). The price is the
 total for one booking:
 

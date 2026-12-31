@@ -102,11 +102,13 @@ local function layout(r,i,compact,hideIcons)
         place(r.face,4,5)
         r.face:SetSize(21,21)
         local left = hideIcons and 5 or 31
-        r.nameText.available = 200-left
+        r.nameText.available = 177-left
         place(r.nameText,left,1,r.nameText.available)
         place(r.identity,left,16,r.nameText.available)
-        place(r.service,205,1,200)
-        place(r.location,205,16,200)
+        place(r.service,181,1,111)
+        place(r.serviceInfo,181,16,111)
+        place(r.location,297,1,109)
+        place(r.landmark,297,16,109)
         place(r.fare,410,8,72)
         place(r.waiting,486,8,30)
         sizeButton(r.view,518,3,56)
@@ -125,6 +127,8 @@ local function layout(r,i,compact,hideIcons)
         place(r.waiting,111,104,89)
         sizeButton(r.view,10,130,92)
     end
+    r.serviceInfo:SetShown(compact)
+    r.landmark:SetShown(compact)
     r.waiting:SetJustifyH(compact and "CENTER" or "RIGHT")
     local town = not style.flat and r.theme ~= "classic"
     if compact then
@@ -138,7 +142,7 @@ local function layout(r,i,compact,hideIcons)
     end
 end
 
-function W.makeListings(parent,label,button,ink,action,icons)
+function W.makeListings(parent,label,button,ink,action,icons,openLocation)
     local board = CreateFrame("Frame",nil,parent)
     board:SetPoint("TOPLEFT",21,-212)
     board:SetSize(648,341)
@@ -146,10 +150,14 @@ function W.makeListings(parent,label,button,ink,action,icons)
     local header = CreateFrame("Frame",nil,board)
     header:SetAllPoints()
     local columns = {}
-    for _,col in ipairs({{5,195,"Player / lvl"},{205,200,"Service / Location"},
+    for _,col in ipairs({{5,172,"Player / lvl"},{181,111,"Service"},{297,109,"Location v"},
                          {410,72,"Price"},{486,32,"Wait"},{518,125,"Actions"}}) do
         columns[#columns+1] = {label(header,col[1],1,col[2],"GameFontHighlightSmall"),col[3]}
     end
+    local location = CreateFrame("Button",nil,header)
+    location:SetPoint("TOPLEFT",297,0)
+    location:SetSize(109,20)
+    location:SetScript("OnClick",openLocation)
     local pool = {}
     for i=1,10 do
         local r = CreateFrame("Frame",nil,board)
@@ -166,6 +174,8 @@ function W.makeListings(parent,label,button,ink,action,icons)
         r.nameText.fitName = true
         r.identity = label(r,0,0,140,"GameFontHighlightSmall")
         r.service = label(r,0,0,190)
+        r.serviceInfo = label(r,0,0,111,"GameFontHighlightSmall")
+        r.landmark = label(r,0,0,109,"GameFontHighlightSmall")
         r.location = label(r,0,0,190,"GameFontHighlightSmall")
         r.fare = label(r,0,0,100,"GameFontNormal")
         r.waiting = label(r,0,0,90,"GameFontHighlightSmall")
@@ -197,7 +207,7 @@ function W.makeListings(parent,label,button,ink,action,icons)
         r:SetScript("OnLeave",function() GameTooltip:Hide() end)
     end
 
-    function board:draw(results,first,options,selected,customArt)
+    function board:draw(results,first,options,selected,customArt,minimum)
         local compact = options.listView == true
         local changed = self.compact ~= compact or self.theme ~= options.theme or self.noIcons ~= options.noIcons or self.customArt ~= customArt
         self.customArt = customArt
@@ -217,12 +227,25 @@ function W.makeListings(parent,label,button,ink,action,icons)
             if item then
                 local p = item.profile
                 local craft = item.service=="craft"
-                local service = craft and professionText(item,selected,true)
+                local code = craft and (selected or (minimum and minimum>0 and W.qualifiedProfession(item,nil,minimum)))
+                local service = craft and professionText(item,code,true)
                     or item.service=="lock" and ("Lockpicking " .. item.spec) or W.description(item)
                 local name = item.name:match("^[^-]+") or item.name
                 local location = item.zone .. (item.spot~="" and " - " .. item.spot or "")
                 r.who = p and (classNames[p.class] .. "  /  lvl " .. p.level) or "Class and level unknown"
                 if compact then
+                    local extra = ""
+                    if craft then
+                        local id = code or item.spec:sub(1,1)
+                        local rank = p and p.skills[id]
+                        service = W.professions[id]
+                        extra = (rank and "Skill "..rank or "") .. (not selected and #item.spec>1 and "  +"..(#item.spec-1) or "")
+                    elseif item.service=="portal" then service,extra = "Portal",item.spec
+                    elseif item.service=="lock" then service,extra = "Lockpicking","Skill "..item.spec
+                    elseif item.service~="summon" then service,extra = W.services[item.service].name,"x"..item.spec end
+                    location = item.zone
+                    ink(r.serviceInfo,extra,true)
+                    ink(r.landmark,item.spot,true)
                     ink(r.nameText,name)
                     ink(r.identity,p and r.who or "",true)
                 else
