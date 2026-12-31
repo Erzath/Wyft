@@ -34,15 +34,53 @@ function W.tradeCode(payload, owner)
     return skillLines[tonumber(line)]
 end
 
+local viewing
+function W.cancelView()
+    viewing=nil
+end
+
+local function linkedTo(row,code)
+    local api=C_TradeSkillUI
+    if not api or not api.IsTradeSkillLinked then return false end
+    local linked,name=api.IsTradeSkillLinked()
+    if not linked then return false end
+    if name and name~="" and name:match("^[^-]*"):lower()~=row.name:match("^[^-]*"):lower() then return false end
+    local info=api.GetBaseProfessionInfo and api.GetBaseProfessionInfo()
+    return not info or not skillLines[info.professionID] or skillLines[info.professionID]==code
+end
+
+function W.viewOpened(row,code)
+    local ok,linked=pcall(linkedTo,row,code)
+    return ok and linked
+end
+
 function W.openTrade(row,code)
     local payload = row.links and row.links[code]
     if not payload or W.tradeCode(payload) ~= code then return false end
     local link = "|cffffd000|H" .. payload .. "|h[" .. W.professions[code] .. "]|h|r"
-    -- Also give the user a normal chat hyperlink if the game needs another click.
-    print("|cff51e1c1Wyft:|r " .. row.name .. " " .. link)
-    if not SetItemRef then return false end
-    local ok = pcall(SetItemRef,payload,link,"LeftButton",DEFAULT_CHAT_FRAME)
-    return ok
+    if payload:match("^trade:([^:]+)") == UnitGUID("player") then
+        return pcall(SetItemRef,payload,link,"LeftButton",DEFAULT_CHAT_FRAME)
+    end
+    local request={}
+    viewing=request
+    local function attempt(retry)
+        if viewing~=request or not W.liveCraft(row,code) then return end
+        if W.viewOpened(row,code) then viewing=nil;return end
+        -- SetItemRef can return normally before the linked book loads, or
+        -- silently leave the player's own profession on screen.
+        if SetItemRef and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(SetItemRef,payload,link,"LeftButton",DEFAULT_CHAT_FRAME)
+        end
+        C_Timer.After(retry and 1 or 0.75,function()
+            if viewing~=request or not W.liveCraft(row,code) then return end
+            if W.viewOpened(row,code) then viewing=nil;return end
+            if not retry then return attempt(true) end
+            viewing=nil
+            W.requestBook(row,code)
+        end)
+    end
+    attempt(false)
+    return true
 end
 
 local function ownBook(api)
@@ -108,6 +146,76 @@ end
 
 function W.hasBook(book,code)
     return book and book.link and W.tradeCode(book.link,UnitGUID("player")) == code
+end
+
+-- Save only the owner's learned spell IDs, never a linked or guild book.
+-- Called once per coalesced batch of profession events, not during browsing.
+local function snapshot(code)
+    local api=C_TradeSkillUI
+    if not ownBook(api) or not api.IsTradeSkillLinked or not api.GetAllRecipeIDs or not api.GetRecipeInfo then return end
+    local base=api.GetBaseProfessionInfo and api.GetBaseProfessionInfo()
+    if base and skillLines[base.professionID]~=code then return end
+    local known={}
+    for _,id in ipairs(api.GetAllRecipeIDs() or {}) do
+        local info=api.GetRecipeInfo(id)
+        if info and info.learned and info.recipeID==id then known[id]=true end
+    end
+    if next(known) then WyftDB.books[code].known=known end
+end
+
+function W.captureRecipes()
+    local code=W.captureLink()
+    if code then pcall(snapshot,code) end
+end
+
+-- One private response (at most 129 hex digits in this catalog). A different
+-- ordering must never interpret a bit as a different recipe.
+local indexes={}
+local function index(code)
+    if not indexes[code] then
+        W.loadRecipes()
+        local ids={}
+        for id,r in pairs(W.recipes) do
+            if r.prof==code then ids[#ids+1]=id end
+        end
+        table.sort(ids)
+        local check=0
+        for _,id in ipairs(ids) do check=(check*31+id)%2147483647 end
+        indexes[code]={ids=ids,header=tostring(check)..":"}
+    end
+    return indexes[code]
+end
+
+function W.bookPacket(code)
+    local book=WyftDB.books[code]
+    if not W.hasBook(book,code) or not book.known then return "-" end
+    local data=index(code)
+    local parts={data.header}
+    for i=1,#data.ids,4 do
+        local value=0
+        for j=0,3 do
+            if book.known[data.ids[i+j]] then value=value+2^j end
+        end
+        parts[#parts+1]=string.format("%x",value)
+    end
+    return table.concat(parts)
+end
+
+function W.readBook(code,packet)
+    if not packet or packet=="-" then return end
+    local data=index(code)
+    local bits=packet:sub(#data.header+1)
+    if packet:sub(1,#data.header)~=data.header or #bits~=math.ceil(#data.ids/4) or not bits:match("^%x+$") then return end
+    local known={}
+    for i=1,#bits do
+        local value=tonumber(bits:sub(i,i),16)
+        for j=0,3 do
+            local id=data.ids[4*(i-1)+j+1]
+            if id and value%2==1 then known[id]=true end
+            value=math.floor(value/2)
+        end
+    end
+    if next(known) then return known end
 end
 
 function W.tradePackets(spec)

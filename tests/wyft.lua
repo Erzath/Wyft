@@ -63,7 +63,7 @@ function widget:StopMovingOrSizing() self.dragging = false end
 
 local function client(name, class, saved, fonts, profile, faction, rules)
     rules=rules or {}
-    local w, objects = {sounds={}}, {}
+    local w, objects = {sounds={},timers={}}, {}
     local env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
         GetNormalizedRealmName=function() return rules.realm or "Realm" end, UnitName=function() return name end,
@@ -91,19 +91,25 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         JoinTemporaryChannel=function(channel) w.joined=channel end,
         InviteUnit=function(target) w.invited=target end, date=os.date,
         ChatFrame_SendTell=function(target) w.tell=target end,
-        UnitGUID=function(unit) if unit=="player" or unit==w.nearby then return "Player-1234-ABCD1234" end end,
-        SetItemRef=function(payload,text,mouse) w.opened={payload,text,mouse} end,
+        UnitGUID=function(unit) if unit=="player" or unit==w.nearby then return w.guid or "Player-1234-ABCD1234" end end,
+        SetItemRef=function(payload,text,mouse)
+            w.opened={payload,text,mouse}
+            w.attempts=(w.attempts or 0)+1
+        end,
         C_TradeSkillUI={
             CanTradeSkillListLink=function() return not w.notReady end,
             GetTradeSkillListLink=function() return w.tradeLink end,
-            IsTradeSkillLinked=function() return w.linked end,
+            IsTradeSkillLinked=function() return w.linked,w.linkedName end,
+            GetAllRecipeIDs=function() return w.ids end,
             GetRecipeInfo=function(id)
                 if w.recipeError then error("book unavailable") end
+                if w.skills then return {recipeID=id,learned=w.skills[id]} end
                 return {recipeID=id,learned=w.learned}
             end,
-            GetBaseProfessionInfo=function() return {professionID=171} end,
+            GetBaseProfessionInfo=function() return {professionID=w.profID or 171} end,
         },
-        C_Timer={NewTicker=function(_, fn) w.tick=fn end}, print=noop,
+        C_Timer={NewTicker=function(_, fn) w.tick=fn end,
+            After=function(_,fn) table.insert(w.timers,fn) end}, print=noop,
         SlashCmdList={}, tinsert=table.insert, UISpecialFrames={},
         WyftDB=saved, NaowhForever=profile,
         GameFontNormal=frame(), STANDARD_TEXT_FONT="Game.ttf",
@@ -141,6 +147,17 @@ local function client(name, class, saved, fonts, profile, faction, rules)
     w.event = objects[1].scripts.OnEvent
     w.event(nil,"PLAYER_LOGIN")
     w.open, w.db = env.SlashCmdList.WYFT, env.WyftDB
+    function w.advance()
+        local timers=w.timers
+        w.timers={}
+        for _,fn in ipairs(timers) do fn() end
+    end
+    function w.hasText(text)
+        for _,o in ipairs(objects) do
+            if o.recipe and o:IsShown() and o.recipe.name==text then return true end
+        end
+        return false
+    end
     function w.visibleListings()
         local found = {}
         for _,o in ipairs(objects) do
@@ -842,13 +859,20 @@ assert(matched.edit.font=="Game.ttf" and profile.THEME.accent.g==1)
 -- A provider can list a native profession without importing or typing recipes.
 local tailor = client("Stitch","WARRIOR")
 local patron = client("Client","HUNTER")
+patron.guid="Player-1234-FEED9876"
+tailor.profID=197
+tailor.ids={2963,2387}
+tailor.skills={[2963]=true,[2387]=false}
 local link = "trade:Player-1234-ABCD1234:12180:197"
 tailor.tradeLink = "|cffffd000|H"..link.."|h[Tailoring]|h|r"
 tailor.linked = true
 tailor.event(nil,"TRADE_SKILL_SHOW")
+tailor.advance()
 assert(not next(tailor.db.books))
 tailor.linked = false
 tailor.event(nil,"TRADE_SKILL_LIST_UPDATE")
+tailor.advance()
+assert(tailor.db.books.t.known[2963] and not tailor.db.books.t.known[2387])
 assert(tailor.db.books.t.link==link and tailor.publishedBooks()=="")
 tailor.click("Crafting")
 tailor.click("List professions")
@@ -888,6 +912,12 @@ assert(listing.links.t==link and not listing.links.e)
 patron.click("View")
 assert(patron.opened[1]==link and patron.opened[3]=="LeftButton" and not patron.ride)
 assert(#tailor.queue==0 and patron.window:IsShown())
+patron.advance()
+assert(patron.attempts==2)
+patron.linked,patron.linkedName,patron.profID=true,"Stitch-Realm",197
+patron.advance()
+assert(#packets==0 and not patron.recipes)
+patron.linked=false
 patron.click("Whisper")
 assert(patron.tell=="Stitch" and not pcall(patron.click,"Recipes"))
 -- Lost link advertisement: View asks the crafter, without opening Wyft recipes.
@@ -897,6 +927,25 @@ patron.click("View")
 assert(not patron.catalog and packets[1][2]:match("^V|"))
 deliver()
 assert(patron.opened[1]==link and patron.window:IsShown())
+-- A silent SetItemRef failure requests only the advertised crafter's book.
+patron.advance()
+patron.advance()
+assert(#packets==1 and packets[1][2]:match("^K|") and packets[1][3]=="WHISPER")
+local bookID=packets[1][2]:match("^K|([^|]+)")
+local bits=tailor.bookPacket("t")
+assert(not patron.readBook("b",bits) and not patron.readBook("t",bits.."0"))
+patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..bookID.."|"..bits,"WHISPER","Other")
+assert(not patron.hasText("Bolt of Linen Cloth"))
+deliver()
+assert(patron.hasText("Bolt of Linen Cloth") and not patron.hasText("Linen Cloak"))
+patron.click("Whisper")
+assert(patron.tell=="Stitch")
+patron.click("Back to crafting")
+patron.click("View")
+patron.click("Whisper")
+patron.advance()
+patron.advance()
+assert(#packets==0 and not patron.hasText("Bolt of Linen Cloth"))
 -- A Rogue can post, refresh and withdraw services independently.
 local engineer = client("Grimble Cogshank Longname","ROGUE")
 local customer = client("Tester","DRUID")

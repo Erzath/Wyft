@@ -624,7 +624,7 @@ function W.showProfession(item,code)
     if not item.links or not item.links[code] then
         W.requestTradeLink(item,code)
     elseif not W.openTrade(item,code) then
-        W.notice("Click the profession link in chat to open it.")
+        W.requestTradeLink(item,code)
     end
 end
 
@@ -846,6 +846,11 @@ local function show(tab)
     if panel=="Orders" then orders:open() else orders:Hide() end
     reset()
     if panel ~= "Settings" then W.connect() end
+end
+
+function W.showSharedBook(row,code,known)
+    show("Orders")
+    orders:shared(row,code,known,function() show("Ride") end)
 end
 
 local function drawList(offset,scrollOnly)
@@ -1182,10 +1187,11 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.18.1   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.18.2 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
+    W.cancelTradeLink()
     if id=="orders" then return show("Orders") end
     providerMenu:Hide()
     serviceMenu:Hide()

@@ -291,6 +291,20 @@ local function identifier(s)
 end
 
 local tradeRequest
+function W.liveCraft(row,code)
+    return liveOffer(row)==row and row.service=="craft" and row.spec:find(code,1,true) and not W.avoided(row.name)
+end
+
+function W.requestBook(row,code)
+    if not W.liveCraft(row,code) then return end
+    local id=token()
+    if not send(row.name,"K",id,row.token,code) then
+        return W.notice("Could not reach "..row.name..". Ask for a profession link by whisper.")
+    end
+    tradeRequest={id=id,row=row,code=code,expires=GetTime()+6,book=true}
+    W.notice("Requesting "..row.name.."'s learned "..W.professions[code].." recipes...")
+end
+
 function W.requestTradeLink(row,code)
     local id = token()
     if not liveOffer(row) or not send(row.name,"V",id,row.token,code) then
@@ -302,6 +316,7 @@ end
 
 function W.cancelTradeLink()
     tradeRequest = nil
+    W.cancelView()
 end
 
 local classes = {WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true,
@@ -393,23 +408,36 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
         return
     end
     if route ~= "WHISPER" or not identifier(id) then return end
-    if kind == "V" then
+    if kind == "V" or kind=="K" then
         local d = listings.craft
         if d and d.service == "craft" and d.token == a and W.professions[b] and d.spec:find(b,1,true)
-            and not c and (lookupCooldown[from] or 0) <= now + 1 then
+            and not c and not W.avoided(sender) and (lookupCooldown[from] or 0) <= now + 1 then
             lookupCooldown[from] = math.max(now,lookupCooldown[from] or 0) + 0.5
+            if kind=="K" then
+                send(sender,"L",id,W.bookPacket(b))
+                return
+            end
             W.captureLink()
             send(sender,"T",id,W.tradePackets(b)[1] or "-")
         end
         return
-    elseif kind == "T" then
+    elseif kind == "T" or kind=="L" then
         local req = tradeRequest
         if not req or req.id ~= id or key(req.row.name) ~= from or req.expires <= now or b then return end
         local row = liveOffer(req.row)
-        if not row then return end
+        if not row or not W.liveCraft(row,req.code) then return end
+        if req.book then
+            if kind~="L" then return end
+            tradeRequest=nil
+            if W.viewOpened(row,req.code) then return end
+            local known=W.readBook(req.code,a)
+            if known then return W.showSharedBook(row,req.code,known) end
+            return W.notice("Ask "..sender.." to reopen "..W.professions[req.code].." and try View again, or whisper their link.")
+        end
+        if kind~="T" then return end
         if a == "-" then
             tradeRequest = nil
-            return W.notice(sender .. " has no shared profession link. Ask them to open the profession or whisper its link.")
+            return W.requestBook(row,req.code)
         end
         local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
         if W.tradeCode(a,owner) ~= req.code then return end
@@ -469,7 +497,7 @@ local function tick()
     local now = GetTime()
     if tradeRequest and tradeRequest.expires <= now then
         tradeRequest = nil
-        W.notice("No profession link received. Ask the crafter to whisper their link or update Wyft.")
+        W.notice("No profession data received. Ask the crafter to whisper their link or update Wyft.")
     end
     if active and not prefix and now>=nextJoin then
         connectScope()
@@ -559,7 +587,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         -- The first event can fire before the profession's Link button is ready.
         if not capturePending and C_Timer.After then
             capturePending = true
-            C_Timer.After(0.5,function() capturePending=nil; W.captureLink() end)
+            C_Timer.After(0.5,function() capturePending=nil; W.captureRecipes() end)
         end
     end
 end)

@@ -1,4 +1,4 @@
-# Wyft 0.18.1
+# Wyft 0.18.2 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -174,11 +174,17 @@ Crafting**. Newly captured links start unchecked. Use **Manage listing** to
 see your own active listing; Browse shows other characters.
 
 **Find a crafter:** In **Browse → Crafting**, click **All professions** and
-choose a profession. Click a character or **View** to open the same profession
-window as a trade chat link. With multiple professions and no filter, choose
-one when prompted. **View** uses only WoW's trade link and prints a clickable
-copy in chat. Wyft stays open. If a link is missing, Wyft asks the crafter's
-addon for it directly. Click **Whisper** to agree on the item, materials and
+choose a profession. Click a character or **View** to open their profession.
+With multiple professions and no filter, choose one when prompted. If the
+game doesn't open the linked profession, Wyft retries once and then requests
+the crafter's learned recipes privately. This fallback requires both players
+to have 0.18.2-alpha or later. Crafters should open each profession after
+updating and let it finish loading to refresh the saved list.
+
+Only the profession currently listed and requested is shared. The fallback
+shows matching recipes from Wyft's catalog, not a live view of the crafter's
+book. Click **Back to crafting** to return to the listing board.
+Click **Whisper** to agree on the item, materials and
 fee. The crafter can add you to the queue with `/wyft add Name`.
 
 If your profession says **Open first**, open the profession and

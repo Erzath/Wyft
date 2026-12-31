@@ -19,6 +19,8 @@ free services, and manage a first-come, first-served queue.
 **Crafting:** Open your profession once, then use **Browse → Crafting → List
 professions** to select and post it. Buyers can filter by profession and click
 a character to open their WoW trade link, then **Whisper** to arrange a craft.
+If the game ignores a remote link, updated clients can display the crafter's
+last shared learned recipes instead.
 [How crafting works](Wyft/README.md#crafting).
 
 **[Work Orders](Wyft/README.md#work-orders):** Use `/wyft orders` to search
