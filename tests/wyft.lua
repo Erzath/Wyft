@@ -173,6 +173,26 @@ local function deliver()
     for _,w in pairs(clients) do w.refresh() end
 end
 
+do
+    local c=client("Catalog","MAGE")
+    assert(not c.recipes)
+    c.click("Work Orders")
+    local all=c.findRecipes("",{})
+    assert(#all==2234)
+    for _,r in ipairs(all) do
+        assert(c.professions[r.prof] and r.skill>0 and #r.mats%2==0)
+        for i=1,#r.mats,2 do assert(c.reagents[r.mats[i]] and r.mats[i+1]>0) end
+    end
+    local helm=c.findRecipes("Lionheart Helm",{prof="b",kind="Armor",slot="Head",material="Plate"})[1]
+    assert(helm.id==16729 and helm.item==12640 and helm.skill==300)
+    assert(#c.findRecipes("arcanite bar",{prof="b"})>0)
+    c.click("All professions")
+    c.click("Blacksmithing")
+    c.input("Item or reagent","Lionheart Helm")
+    c.click("Find crafters")
+    assert(not pcall(c.click,"Crafting"))
+    clients.Catalog=nil
+end
 local driver = client("Warlock","WARLOCK")
 local a,b = client("Rider","MAGE"),client("Second","PRIEST")
 local icon = a.button

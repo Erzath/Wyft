@@ -1,4 +1,4 @@
-# Wyft 0.13.1 alpha
+# Wyft 0.14.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -122,6 +122,15 @@ For example, a Rogue can post Lockpicking and Crafting at different prices
 and meeting points. A green line marks each active service. All bookings
 share one queue in arrival order. Select a service and click **Close listing**
 to withdraw just that listing. Existing bookings keep their original price.
+
+## Work Orders
+
+Open **Browse → Work Orders** or `/wyft orders`. Search the bundled Forever
+catalog by item, spell ID or reagent. Pick a profession, type, slot and
+material to narrow results. **Find crafters** sets the profession and minimum
+skill in Crafting. Check their native link for actual recipe knowledge.
+Data: LibForeverProfessions and AllTheThings, build 1.60.1.71619. See
+`WorkOrders/Credits.txt` for sources and attribution. No library install needed.
 
 ## Crafting
 

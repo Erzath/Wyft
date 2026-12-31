@@ -18,7 +18,7 @@ local serviceMenu, serviceFilter, refine, refineLabel
 local portalButton, portalLabel, destination
 local listings, viewToggle
 local listOffset = 0
-local sidebar, categoryTitle
+local sidebar, categoryTitle, orders
 local providerMenu, providerFilter, providerMode
 local sidebarWidth = 174
 local gold, muted = "ffcf57", "f5deb1"
@@ -829,9 +829,10 @@ local function show(tab)
         filter,serviceFilter,destination = nil,nil,nil
     end
     panel = tab
-    win:SetClampRectInsets(panel == "Ride" and -sidebarWidth or 0,0,0,0)
+    local browsing = panel=="Ride" or panel=="Orders"
+    win:SetClampRectInsets(browsing and -sidebarWidth or 0,0,0,0)
     win:Show()
-    for name, b in pairs(tabs) do b:SetEnabled(name ~= panel) end
+    for name, b in pairs(tabs) do b:SetEnabled(name ~= panel and not (name=="Ride" and browsing)) end
     for name, group in pairs(controls) do
         for _, widget in ipairs(group) do
             widget:SetShown(name == panel)
@@ -841,6 +842,8 @@ local function show(tab)
             end
         end
     end
+    sidebar:SetShown(browsing)
+    if panel=="Orders" then orders:open() else orders:Hide() end
     reset()
     if panel ~= "Settings" then W.connect() end
 end
@@ -1079,8 +1082,8 @@ function W.refresh(paging)
     style.caption(queueToggle,settingUp and ("Queue (" .. #W.queue .. ")") or "Professions")
     craftSetup:SetShown(settingUp)
     if settingUp then craftSetup:update() end
-    if panel == "Ride" then
-        local selected = filter or "all"
+    if panel == "Ride" or panel=="Orders" then
+        local selected = panel=="Orders" and "orders" or filter or "all"
         categoryTitle:SetText(selected == "all" and "All services" or selected == "travel" and "Mage portals" or categories[selected]:GetText())
         for id,b in pairs(categories) do
             b:SetEnabled(id ~= selected)
@@ -1101,9 +1104,9 @@ function W.refresh(paging)
     listings.hasArt = customArt
     settings:SetShown(configuring and not picker:IsShown() and not editing)
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
-        widget:SetShown(not configuring)
+        widget:SetShown(not configuring and panel~="Orders")
     end
-    if configuring then
+    if configuring or panel=="Orders" then
         for _,r in ipairs(rows) do r:Hide() end
         empty:Hide()
         if settings:IsShown() then settings:refresh() end
@@ -1177,10 +1180,11 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.13.1 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.14.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
+    if id=="orders" then return show("Orders") end
     providerMenu:Hide()
     serviceMenu:Hide()
     professionMenu:Hide()
@@ -1188,6 +1192,7 @@ local function choose(id)
     filter,serviceFilter,destination = id,nil,nil
     skill:ClearFocus()
     craftSkill:ClearFocus()
+    if panel=="Orders" then return show("Ride") end
     reset()
 end
 
@@ -1334,6 +1339,7 @@ local function makeSidebar()
         {"travel","Travel",icons.portal},
         {"supplies","Food & Water",icons.combo}, {"lock","Lockpicking",icons.lock},
         {"craft","Crafting",icons.craft},
+        {"orders","Work Orders","INV_Scroll_05"},
     }
     sidebar = CreateFrame("Frame",nil,win,"BackdropTemplate")
     sidebar:SetPoint("TOPRIGHT",win,"TOPLEFT",0,-46)
@@ -1450,6 +1456,25 @@ local function makeControls()
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 
+local function makePanels()
+    settings = makeSettings()
+    orders = W.makeOrders(win,label,button,input,ink,fill,function(r)
+        profession,providerMode = r.prof,nil
+        style.caption(providerFilter,"All providers")
+        search:SetText("")
+        maximum:SetText("")
+        craftSkill:SetText(tostring(r.skill))
+        choose("craft")
+    end)
+    design = makeDesign()
+    picker = makePicker()
+    locationMenu = makeLocationMenu()
+    serviceMenu = makeServiceMenu()
+    professionMenu = makeProfessionMenu()
+    providerMenu = makeProviderMenu()
+    craftSetup = makeCraftSetup()
+end
+
 function W.init()
     makeWindow()
     makeControls()
@@ -1480,14 +1505,7 @@ function W.init()
     counter:SetJustifyH("CENTER")
     following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
-    settings = makeSettings()
-    design = makeDesign()
-    picker = makePicker()
-    locationMenu = makeLocationMenu()
-    serviceMenu = makeServiceMenu()
-    professionMenu = makeProfessionMenu()
-    providerMenu = makeProviderMenu()
-    craftSetup = makeCraftSetup()
+    makePanels()
     makeGrip()
     SlashCmdList.WYFT = function(text)
         local cmd, arg = text:match("^%s*(%S*)%s*(.-)%s*$")
@@ -1495,6 +1513,7 @@ function W.init()
         if cmd == "minimap" then
             if launcher then launcher(arg == "" and "show" or arg:lower()); reset() end
         elseif cmd == "config" or cmd == "options" then show("Settings")
+        elseif cmd == "orders" then show("Orders")
         elseif cmd == "link" then
             local code = W.captureLink(arg ~= "" and arg or nil)
             if code then W.notice("Saved your " .. W.professions[code] .. " trade link.")
