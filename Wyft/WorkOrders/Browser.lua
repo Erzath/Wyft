@@ -10,10 +10,17 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
     local browser = CreateFrame("Frame",nil,f)
     browser:SetAllPoints()
     local filters,buttons,rows,matches,offset = {},{},{},{},0
-    local title = label(browser,22,84,460,"GameFontNormalLarge")
-    title:SetText("Work Orders   /   Recipe browser")
+    local nav=CreateFrame("Frame",nil,f)
+    nav:SetAllPoints()
+    local tabs={}
+    local board=W.makeOrderBoard(f,label,button,input,ink,fill)
+    for i,name in ipairs({"Available","Place Order","My Orders","Claimed"}) do
+        tabs[name]=button(nav,22+(i-1)*124,79,120,name,function() f:switch(name) end)
+        tabs[name].wyftSelected=true
+    end
     local draft = W.makeDraft(f,label,button,input,ink,function() f:open() end)
     local function edit(r,saved)
+        nav:Hide()
         browser:Hide()
         GameTooltip:Hide()
         draft:open(r,saved)
@@ -114,13 +121,21 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         button(row,408,8,130,"Find crafters",function() find(row.recipe) end)
         button(row,543,8,98,"Select",function() edit(row.recipe) end)
     end
-    function f:open()
+    function f:switch(tab)
         draft:Hide()
-        browser:Show()
+        nav:Show()
+        query:ClearFocus()
+        for name,b in pairs(tabs) do b:SetEnabled(name~=tab) end
         self:Show()
         menu:Hide()
         if not catalogReady then search();catalogReady=true end
+        browser:SetShown(tab=="Place Order")
+        if tab=="Place Order" then board:Hide() else board:open(tab) end
         resume:SetEnabled(WyftDB.orderDraft~=nil and W.recipes[WyftDB.orderDraft.spell]~=nil)
+    end
+    function f:open() self:switch("Place Order") end
+    function f:refresh()
+        if board:IsShown() and W.orders.dirty then board:update() end
     end
     f:SetScript("OnHide",function() query:ClearFocus() end)
     return f

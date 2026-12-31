@@ -1,4 +1,4 @@
-# Wyft 0.15.0 alpha
+# Wyft 0.16.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -138,6 +138,20 @@ current inventory, excluding the bank. A question mark means unavailable.
 Set a total tip, material preference, meeting point and optional note. **Save
 draft** stores one draft per character, replacing the last. **Resume draft**
 restores it. Saving a draft never broadcasts it.
+
+**Post work order** publishes the recipe, quantity, tip, material choice,
+meeting point and notes to other Wyft users on your faction. Keep private
+information out of notes. You can have one active order and one claim.
+**Available** shows nearby channel users' orders as they arrive (allow 25
+seconds). Click **Details** then **Claim order** only if you know the recipe.
+The customer's addon confirms the first claim it accepts. Wait for confirmation
+under **Claimed**, whisper to arrange the trade and both click **Confirm
+completion** afterward. Trading, payment and crafting are manual.
+
+Open orders expire after the chosen time. **My Orders** lets you cancel,
+or reopen a paused order after release or a lost connection. Confirm with
+the crafter first. Claims time out after 75 seconds without contact. Orders
+are online only; a reload or logout ends your live state, not the saved draft.
 
 ## Crafting
 

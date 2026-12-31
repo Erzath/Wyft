@@ -82,6 +82,13 @@ function W.makeDraft(parent,label,button,input,ink,back)
     end
     button(f,524,79,144,"Back to recipes",back)
     button(f,22,562,130,"Check bags",render)
+    button(f,171,562,187,"Post work order",function()
+        local draft,err=f:read()
+        if not draft then message:SetText(err);return end
+        local ok,reason=W.orders.post(draft)
+        if not ok then message:SetText(reason);return end
+        parent:switch("My Orders")
+    end)
     save=button(f,480,562,186,"Save draft",function()
         local draft,err=f:read()
         if not draft then message:SetText(err);return end

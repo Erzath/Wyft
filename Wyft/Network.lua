@@ -312,6 +312,13 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     if p ~= prefix or not valid(sender, 100) or sender == "" or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
     local from, now = key(sender), GetTime()
+    if text:sub(1,1)=="J" then
+        if route=="WHISPER" or (route=="CHANNEL" and W.channelID and
+            (type(localID)~="number" or localID<=0 or localID==W.channelID)) then
+            W.orders.receive(sender,route,strsplit("|",text))
+        end
+        return
+    end
     local kind, id, a, b, c, zone, spot, service, spec, extra = strsplit("|", text)
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
@@ -469,6 +476,7 @@ local function tick()
         nextPing = now + 20
         send(ride.row.name, "H", ride.id)
     end
+    W.orders.tick(now)
     W.refresh()
 end
 
@@ -493,6 +501,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         WyftDB.prices = WyftDB.prices or {}
         WyftDB.providers = WyftDB.providers or {}
         WyftDB.books = WyftDB.books or {}
+        W.initOrders(send,key,token,identifier,valid,faction)
         if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
             WyftDB.prices.summon = WyftDB.price
         end

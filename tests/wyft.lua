@@ -210,6 +210,57 @@ do
     clients.Catalog=nil
 end
 local driver = client("Warlock","WARLOCK")
+do
+    local buyer=client("Buyer","HUNTER")
+    local one=client("One","MAGE")
+    local two=client("Two","WARRIOR")
+    local enemy=client("Enemy","WARRIOR",nil,nil,nil,"Horde")
+    for _,w in ipairs({buyer,one,two,enemy}) do w.open("orders") end
+    buyer.input("Item or reagent","Lionheart Helm")
+    buyer.click("Select")
+    buyer.input("Total tip (gold)","15")
+    buyer.input("Order notes","Meet by forge")
+    buyer.click("Post work order")
+    deliver()
+    assert(buyer.orders.mine.state=="Open" and not next(enemy.orders.available))
+    local order=one.orders.available["buyer-realm"]
+    assert(order.spell==16729 and order.fee==1500 and order.note=="Meet by forge")
+    one.click("Available")
+    one.click("Details")
+    one.click("Claim order")
+    two.orders.claim(two.orders.available["buyer-realm"])
+    deliver()
+    assert(buyer.orders.mine.peer=="One" and one.orders.claimed.state=="Claimed" and not two.orders.claimed)
+    assert(not next(two.orders.available))
+    local claim=one.orders.claimed
+    buyer.event(nil,"CHAT_MSG_ADDON","WYFT1","JRC|"..claim.id.."|"..claim.nonce,"WHISPER","Two")
+    assert(buyer.orders.mine.peer=="One")
+    one.click("Release claim")
+    deliver()
+    assert(buyer.orders.mine.state=="Paused")
+    buyer.click("Reopen order")
+    deliver()
+    assert(buyer.orders.mine.id~=order.id)
+    two.orders.claim(two.orders.available["buyer-realm"])
+    deliver()
+    two.click("Claimed")
+    two.click("Confirm completion")
+    deliver()
+    assert(buyer.orders.mine.otherDone)
+    buyer.click("Confirm completion")
+    deliver()
+    assert(not buyer.orders.mine and not two.orders.claimed)
+    buyer.click("Place Order")
+    buyer.click("Resume draft")
+    buyer.click("Post work order")
+    deliver()
+    now=now+1801
+    buyer.tick()
+    deliver()
+    assert(not buyer.orders.mine and not next(one.orders.available))
+    for _,name in ipairs({"Buyer","One","Two","Enemy"}) do clients[name]=nil end
+    now=0
+end
 local a,b = client("Rider","MAGE"),client("Second","PRIEST")
 local icon = a.button
 assert(icon:IsShown())

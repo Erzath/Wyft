@@ -1054,6 +1054,7 @@ end
 
 function W.refresh(paging)
     if not win or not win:IsShown() then return end
+    if panel=="Orders" then orders:refresh() end
     if panel=="Ride" and localZone and browseZone~=GetRealZoneText() then
         browseZone,browseSpot,page,listOffset,W.dirty = GetRealZoneText(),nil,1,0,true
     end
@@ -1180,7 +1181,7 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.15.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.16.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
