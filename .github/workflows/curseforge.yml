@@ -1,5 +1,16 @@
 name: Upload to CurseForge
 on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      preview:
+        required: true
+        type: boolean
+    secrets:
+      CURSEFORGE_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -63,9 +74,14 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           [[ "$PROJECT" =~ ^[0-9]+$ && -n "$TOKEN" ]] || { echo "Configure CURSEFORGE_PROJECT_ID and CURSEFORGE_TOKEN first."; exit 1; }
-          curl --fail-with-body --silent --show-error \
+          curl --fail-with-body --silent --show-error --max-time 120 \
             -H "X-Api-Token: $TOKEN" \
             -F 'metadata=<metadata.json;type=application/json' \
             -F "file=@Wyft-${TAG#v}.zip;type=application/zip" \
-            "https://wow.curseforge.com/api/projects/$PROJECT/upload-file" > response.json
-          jq -e '.id' response.json
+            "https://wow.curseforge.com/api/projects/$PROJECT/upload-file" > response.json || {
+              jq -r '.errorMessage // .message // .error // "Upload failed"' response.json || true
+              exit 1
+            }
+          file_id=$(jq -er '.id | select(type=="number" and .>0)' response.json)
+          echo "CurseForge accepted $TAG as file $file_id"
+          echo "[$TAG submitted to CurseForge (file $file_id)](https://www.curseforge.com/wow/addons/wyft-summons-portals-more/files/$file_id)" >> "$GITHUB_STEP_SUMMARY"

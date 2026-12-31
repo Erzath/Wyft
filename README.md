@@ -28,7 +28,7 @@ For example, a Rogue can offer both Lockpicking and Engineering.
 and behavior on busy realms still need player testing.
 
 [Download the alpha](https://github.com/Erzath/Wyft/releases) ·
-[CurseForge preview](https://www.curseforge.com/wow/addons/wyft-summons-portals-more/preview) ·
+[CurseForge](https://www.curseforge.com/wow/addons/wyft-summons-portals-more) ·
 [First live test](Wyft/README.md#first-live-test) ·
 [Join Discord](https://erzath.github.io/Wyft/discord/) ·
 [Report a bug](https://github.com/Erzath/Wyft/issues/new)

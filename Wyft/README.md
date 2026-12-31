@@ -1,4 +1,4 @@
-# Wyft 0.13.0 alpha
+# Wyft 0.13.1 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -11,6 +11,10 @@ later for Mage and Rogue bookings. Update both clients for simultaneous listings
 older viewers may only show the last service advertised by a character.
 
 ## Install
+
+Install [Wyft on CurseForge](https://www.curseforge.com/wow/addons/wyft-summons-portals-more)
+or use the ZIP attached to a GitHub release. To receive development builds
+in the CurseForge app, set Wyft's release channel to **Alpha**.
 
 Exit the client and extract the zip into the game's `Interface\AddOns` folder.
 Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
