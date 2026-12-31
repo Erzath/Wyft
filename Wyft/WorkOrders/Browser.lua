@@ -43,7 +43,7 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
             row.recipe=r
             row:SetShown(r~=nil)
             if r then
-                row.icon:SetTexture(r.icon or "Interface\\Icons\\INV_Scroll_03")
+                W.setRecipeIcon(row.icon,r)
                 ink(row.title,r.name)
                 ink(row.desc,W.professions[r.prof].." "..r.skill.."   /   "..r.kind..
                     (r.slot and "   /   "..r.slot or "")..(r.material and "   /   "..r.material or ""),true)

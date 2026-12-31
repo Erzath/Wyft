@@ -1,4 +1,4 @@
-# Wyft 0.18.0 alpha
+# Wyft 0.18.1 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -127,7 +127,8 @@ to withdraw just that listing. Existing bookings keep their original price.
 
 Open **Browse → Work Orders** or `/wyft orders`. Search the bundled Forever
 catalog by item, spell ID or reagent. Pick a profession, type, slot and
-material to narrow results. **Find crafters** sets the profession and minimum
+material to narrow results. Missing icons use the game's item or enchant icon,
+then a representative slot or category image. **Find crafters** sets the profession and minimum
 skill in Crafting. Check their native link for actual recipe knowledge.
 Data: LibForeverProfessions and AllTheThings, build 1.60.1.71619. See
 `WorkOrders/Credits.txt` for sources and attribution. No library install needed.

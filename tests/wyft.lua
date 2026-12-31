@@ -46,7 +46,7 @@ widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, no
 widget.SetHighlightTexture, widget.SetTexCoord = noop, noop
 local missingArt = false
 function widget:SetTexture(path)
-    if missingArt and path and path:find("Background.tga",1,true) then return false end
+    if missingArt and type(path)=="string" and path:find("Background.tga",1,true) then return false end
     self.texture = path
     return true
 end
@@ -76,6 +76,8 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
         UnitLevel=function() return 57 end,
         GetItemCount=function(id,bank) assert(not bank);return id==4357 and 5 or 0 end,
+        C_Item={GetItemIconByID=function(id) if id==280311 then return w.gogglesIcon end end},
+        C_Spell={GetSpellTexture=function(id) if id==w.testEnchant then return 136244 end end},
         UnitRace=function() return "Human","Human" end, UnitSex=function() return 3 end,
         GetProfessions=function() return 1,2 end,
         GetProfessionInfo=function(slot)
@@ -244,10 +246,27 @@ do
     c.click("Work Orders")
     local all=c.findRecipes("",{})
     assert(#all==2234)
+    local texture=frame()
     for _,r in ipairs(all) do
         assert(c.professions[r.prof] and r.skill>0 and #r.mats%2==0)
         for i=1,#r.mats,2 do assert(c.reagents[r.mats[i]] and r.mats[i+1]>0) end
+        local original=r.icon
+        texture.texture=nil
+        c.setRecipeIcon(texture,r)
+        assert(texture.texture and texture.texture~=0)
+        if original and original>0 and original~=134400 then assert(texture.texture==original) end
+        if r.item==0 then c.testEnchant=r.id end
     end
+    local goggles=c.recipes[1308184]
+    c.setRecipeIcon(texture,goggles)
+    assert(texture.texture==133071)
+    c.gogglesIcon=133023
+    c.setRecipeIcon(texture,goggles)
+    assert(texture.texture==133023)
+    c.setRecipeIcon(texture,c.recipes[c.testEnchant])
+    assert(texture.texture==136244)
+    c.setRecipeIcon(texture,{item=1,kind="Explosives",icon=0})
+    assert(texture.texture==133714)
     local helm=c.findRecipes("Lionheart Helm",{prof="b",kind="Armor",slot="Head",material="Plate"})[1]
     assert(helm.id==16729 and helm.item==12640 and helm.skill==300)
     assert(#c.findRecipes("arcanite bar",{prof="b"})>0)
