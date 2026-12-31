@@ -273,6 +273,7 @@ function style.apply(options)
         elseif e.role == "button" then height = math.min(size,13) end
         if not flat and not options.font and not options.fontDelta then height = e.height end
         setFont(e.text, path, height, options.outline and "OUTLINE" or (not flat and e.flags or ""))
+        if e.text.fitName then e.text.baseSize = select(2,e.text:GetFont()) end
         if e.role ~= "button" and e.role ~= "input" then
             if flat and e.role:find("Normal") then e.text:SetTextColor(rgb(accent))
             elseif flat then e.text:SetTextColor(rgb(style.fg))

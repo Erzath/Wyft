@@ -277,9 +277,10 @@ local function readProfile(row,class,level,guid,ranks,race,sex,owner)
     if ranks ~= "-" then
         if row.service ~= "craft" then return end
         for entry in (ranks .. ","):gmatch("([^,]*),") do
-            local code,rank,cap = entry:match("^(%a)(%d%d?%d?)/([1-9]%d?%d?)$")
+            -- WYFT1 still carries the cap for compatibility. Only display current skill.
+            local code,rank = entry:match("^(%a)(%d%d?%d?)/[1-9]%d?%d?$")
             if not code or not row.spec:find(code,1,true) or skills[code] then return end
-            skills[code] = rank .. "/" .. cap
+            skills[code] = rank
         end
     end
     row.profile = {class=class,level=level,guid=guid,ranks=ranks,skills=skills,face=face}

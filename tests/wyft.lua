@@ -29,6 +29,10 @@ function widget:SetEnabled(v) self.disabled = not v end
 function widget:IsEnabled() return not self.disabled end
 function widget:IsMouseOver() return false end
 function widget:GetFont() return self.font or "Game.ttf", self.fontSize or 12, "" end
+function widget:GetUnboundedStringWidth()
+    local plain = self.text:gsub("|cff%x%x%x%x%x%x",""):gsub("|r","")
+    return #plain * self.fontSize * 0.65
+end
 function widget:SetFont(path,size,flags)
     self.font,self.fontSize,self.flags = path,size,flags
     return true
@@ -559,6 +563,13 @@ patron.click("Alchemy")
 patron.click("Tailoring")
 local listing = patron.search("",100,false,"craft",nil,"t")[1]
 assert(listing.links.t == link)
+patron.event(nil,"CHAT_MSG_ADDON","WYFT1","M|"..listing.token.."|WARRIOR|57|-|t36/300|Human|2","CHANNEL","Stitch",nil,nil,4)
+patron.refresh()
+for _,toggle in ipairs({"List view","Card view"}) do
+    local row = patron.visibleListings()[1]
+    assert(row.identity.text:find("lvl 57") and row.service.text:find("Tailoring 36") and not row.service.text:find("/300"))
+    patron.click(toggle)
+end
 local function fakeLink(payload,guid)
     patron.event(nil,"CHAT_MSG_ADDON","WYFT1","P|"..listing.token.."|"..payload,"CHANNEL","Stitch",nil,nil,4,nil,nil,nil,nil,guid)
 end
@@ -598,7 +609,9 @@ local function find(service)
 end
 assert(find("craft").links.g==engLink and find("craft").fare==225 and find("lock").fare==100)
 customer.click("Lockpicking")
+assert(customer.visibleListings()[1].nameText:GetUnboundedStringWidth()<=145)
 customer.click("List view")
+assert(customer.visibleListings()[1].nameText:GetUnboundedStringWidth()<=169)
 customer.click("Book")
 deliver()
 assert(engineer.queue[1].row.service=="lock")

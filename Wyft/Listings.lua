@@ -70,21 +70,43 @@ local function sizeButton(b,x,y,width)
     b.wyftFace.text:SetWidth(width-6)
 end
 
+-- Window scaling also scales the font. Fit each name in UI units instead,
+-- restoring the chosen size when a recycled row gets a shorter name.
+local function fitName(text)
+    local width = text.available
+    local path,size,flags = text:GetFont()
+    if not path then return end
+    local base = text.baseSize or size
+    if size ~= base then text:SetFont(path,base,flags) end
+    local needed
+    if text.GetUnboundedStringWidth then needed = text:GetUnboundedStringWidth()
+    else
+        text:SetWidth(0)
+        needed = text:GetStringWidth()
+        text:SetWidth(width)
+    end
+    if needed > width then
+        text:SetFont(path,math.max(8,math.floor(base*(width-2)/needed)),flags)
+    end
+end
+
 local function layout(r,i,compact,hideIcons)
     local x = hideIcons and 10 or 57
     r.face:SetShown(not hideIcons)
     r.band:SetShown(not compact)
     r.rule:SetShown(not compact)
-    r.identity:SetShown(not compact)
     r.faceKey = nil
     if compact then
         r:SetSize(648,31)
         place(r,0,21+(i-1)*32)
         place(r.face,4,5)
         r.face:SetSize(21,21)
-        place(r.nameText,hideIcons and 5 or 31,8,hideIcons and 148 or 122)
-        place(r.service,158,8,147)
-        place(r.location,310,8,96)
+        local left = hideIcons and 5 or 31
+        r.nameText.available = 200-left
+        place(r.nameText,left,1,r.nameText.available)
+        place(r.identity,left,16,r.nameText.available)
+        place(r.service,205,1,200)
+        place(r.location,205,16,200)
         place(r.fare,410,8,72)
         place(r.waiting,486,8,30)
         sizeButton(r.view,518,3,56)
@@ -94,7 +116,8 @@ local function layout(r,i,compact,hideIcons)
         place(r,((i-1)%3)*219,math.floor((i-1)/3)*172)
         place(r.face,9,6)
         r.face:SetSize(39,39)
-        place(r.nameText,x,8,202-x)
+        r.nameText.available = 202-x
+        place(r.nameText,x,8,r.nameText.available)
         place(r.identity,x,28,202-x)
         place(r.service,10,59,190)
         place(r.location,10,81,190)
@@ -122,7 +145,7 @@ function W.makeListings(parent,label,button,ink,action,icons)
     local header = CreateFrame("Frame",nil,board)
     header:SetAllPoints()
     local columns = {}
-    for _,col in ipairs({{5,146,"Player / Lv"},{158,145,"Service / Skill"},{310,96,"Location"},
+    for _,col in ipairs({{5,195,"Player / lvl"},{205,200,"Service / Location"},
                          {410,72,"Price"},{486,32,"Wait"},{518,125,"Actions"}}) do
         columns[#columns+1] = {label(header,col[1],1,col[2],"GameFontHighlightSmall"),col[3]}
     end
@@ -139,6 +162,7 @@ function W.makeListings(parent,label,button,ink,action,icons)
         r.rule = rect(r,"ARTWORK",0,50,210,2)
         r.face = rect(r,"ARTWORK",9,6,39,39)
         r.nameText = label(r,0,0,140,"GameFontNormal")
+        r.nameText.fitName = true
         r.identity = label(r,0,0,140,"GameFontHighlightSmall")
         r.service = label(r,0,0,190)
         r.location = label(r,0,0,190,"GameFontHighlightSmall")
@@ -194,9 +218,10 @@ function W.makeListings(parent,label,button,ink,action,icons)
                     or item.service=="lock" and ("Lockpicking " .. item.spec) or W.description(item)
                 local name = item.name:match("^[^-]+") or item.name
                 local location = item.zone .. (item.spot~="" and " - " .. item.spot or "")
-                r.who = p and (classNames[p.class] .. "  /  Level " .. p.level) or "Class and level unknown"
+                r.who = p and (classNames[p.class] .. "  /  lvl " .. p.level) or "Class and level unknown"
                 if compact then
-                    ink(r.nameText,name .. (p and "  " .. p.level or ""))
+                    ink(r.nameText,name)
+                    ink(r.identity,p and r.who or "",true)
                 else
                     r.nameText:SetText("|cffffdf99" .. name .. "|r")
                     r.identity:SetText("|cfff5ecdc" .. r.who .. "|r")
@@ -205,6 +230,7 @@ function W.makeListings(parent,label,button,ink,action,icons)
                     else r.rule:SetColorTexture(0.77,0.54,0.22,0.8) end
                     sizeButton(r.book,craft and 108 or 10,130,craft and 92 or 190)
                 end
+                fitName(r.nameText)
                 if not options.noIcons then portrait(r,p,icons[item.service] or "INV_Scroll_03",compact) end
                 ink(r.service,service)
                 ink(r.location,location,true)
