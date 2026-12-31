@@ -45,7 +45,7 @@ widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, no
 widget.SetHighlightTexture, widget.SetTexCoord = noop, noop
 local missingArt = false
 function widget:SetTexture(path)
-    if missingArt and path=="Interface\\WyftMedia\\Background.tga" then return false end
+    if missingArt and path and path:find("Background.tga",1,true) then return false end
     self.texture = path
     return true
 end

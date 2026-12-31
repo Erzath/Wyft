@@ -5,6 +5,7 @@
 !/LICENSE
 !/SECURITY.md
 !/Wyft/
+/Wyft/Artwork/*.tga
 !/tests/
 !/docs/
 !/.github/

@@ -316,17 +316,21 @@ local function makeDesign()
     local f = CreateFrame("Frame",nil,win)
     f:SetAllPoints()
     f:Hide()
-    local path = "Interface\\WyftMedia\\Background.tga"
+    local path = "Interface\\AddOns\\Wyft\\Artwork\\Background.tga"
+    local legacyPath = "Interface\\WyftMedia\\Background.tga"
     local draft, loaded
     label(f,22,84,465,"GameFontNormalLarge"):SetText("Listing appearance")
     local message = label(f,22,173,650,"GameFontHighlightSmall")
     local sample = label(f,48,259,590,"GameFontNormalLarge")
     local sub = label(f,48,290,590)
     local text = input(22,170,"Text hex or blank",7,"",nil,f)
+    local function load(file)
+        local ok,result = pcall(picture.SetTexture,picture,file)
+        if ok and result ~= false and (not picture.GetTexture or picture:GetTexture() ~= nil) then return file end
+    end
     local function paint(prefs,visible)
         if prefs.art and visible and loaded == nil then
-            local ok,result = pcall(picture.SetTexture,picture,path)
-            loaded = ok and result ~= false and (not picture.GetTexture or picture:GetTexture() ~= nil)
+            loaded = load(path) or load(legacyPath) or false
         end
         local active = visible and prefs.art and loaded or false
         picture:SetShown(active)
@@ -364,7 +368,7 @@ local function makeDesign()
             message:SetText("Cannot load "..path..". Check the file and restart WoW.")
             return false
         end
-        message:SetText("Local image: "..path.."   /   Restart WoW after adding or replacing it.")
+        message:SetText("Image: "..(loaded or path).."   /   Hover ? for setup.")
         return true
     end
     preview = function() text:ClearFocus(); return update() end
@@ -376,6 +380,19 @@ local function makeDesign()
         reset()
     end
     button(f,511,79,155,"Cancel",close)
+    local help = button(f,463,79,40,"?",function() end)
+    local function instructions(self)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText("Custom listing artwork")
+        GameTooltip:AddLine("1. Open Interface\\AddOns\\Wyft\\Artwork in your WoW folder.",1,1,1,true)
+        GameTooltip:AddLine("2. Open backdrop.html in a browser. Choose your image, crop it and save Background.tga in that folder.",1,1,1,true)
+        GameTooltip:AddLine("3. Restart WoW. Select Use image, set shade and text (#RRGGBB), then Preview and Save appearance.",1,1,1,true)
+        GameTooltip:AddLine("Keep a backup before updating. Reset appearance restores the theme.",1,0.8,0.4,true)
+        GameTooltip:Show()
+    end
+    help:SetScript("OnEnter",instructions)
+    help:SetScript("OnClick",instructions)
+    help:SetScript("OnLeave",function() GameTooltip:Hide() end)
     button(f,22,562,170,"Reset appearance",function()
         options.art,options.dim,options.listingColor = nil,nil,nil
         close()
@@ -1075,7 +1092,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.10.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.11.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)

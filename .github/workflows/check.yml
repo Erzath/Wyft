@@ -13,6 +13,7 @@ jobs:
         run: lua5.1 tests/wyft.lua
       - name: Package addon
         run: |
+          cmp docs/backdrop.html Wyft/Artwork/backdrop.html
           mkdir build
           cp -r Wyft build/
           cp LICENSE SECURITY.md build/Wyft/

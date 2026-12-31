@@ -23,7 +23,7 @@ code{color:#aaf5e4;overflow-wrap:anywhere}
 li{margin-bottom:.6rem}
 </style>
 <main>
-  <header><img src="wyft.png" width="44" height="44" alt=""> WYFT / PLAYER TOOLS</header>
+  <header>WYFT / PLAYER TOOLS</header>
   <h1>Make a listing backdrop</h1>
   <p>Choose artwork from your device. Cropping and conversion happen here in your browser. Your image stays local.</p>
   <input id="file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose artwork">
@@ -40,7 +40,7 @@ li{margin-bottom:.6rem}
   <p id="status" role="status">Shade and text are preview settings. The exported image contains only your artwork.</p>
   <h2>Use it in Wyft</h2>
   <ol>
-    <li>Exit WoW. Create <code>Interface\WyftMedia</code> beside the <code>AddOns</code> folder and place <code>Background.tga</code> inside it.</li>
+    <li>Exit WoW. Save or move <code>Background.tga</code> into <code>Interface\AddOns\Wyft\Artwork</code> beside this tool. Keep a backup outside the addon in case an update replaces the folder.</li>
     <li>Start WoW and open <code>/wyft config</code> → <b>Listing appearance</b> → <b>Use image</b>.</li>
     <li>Set shade to <b id="amount">50%</b> and text to <code id="value">#FFFFFF</code>. Choose <b>Save appearance</b>. Use <b>Reset appearance</b> to go back to your theme.</li>
   </ol>
