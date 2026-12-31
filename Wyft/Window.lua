@@ -9,6 +9,7 @@ local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
 local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
+local design, picture, shade, listingColor
 local offerButtons, offerLabel = {}, nil
 local queueToggle, showQueue
 local profession, professionMenu, listCraft, craftSetup
@@ -70,6 +71,13 @@ local function ink(text, value, secondary)
         or (secondary and "4f2b13" or "301707")
     text:SetShadowOffset(0, options.theme == "classic" and -1 or 0)
     text:SetText(color(shade, value))
+end
+
+local function listingInk(text,value,secondary,cardColor)
+    local tint = listingColor or cardColor
+    if not tint then return ink(text,value,secondary) end
+    text:SetShadowOffset(1,-1)
+    text:SetText(color(tint,value))
 end
 
 local function maxScale()
@@ -252,6 +260,7 @@ local function makeSettings()
         f:refresh()
     end)
     local test = button(f,566,alertY,80,"Test",function() W.customerAlert(false,true) end)
+    button(f, 23, 563, 210, "Listing appearance", function() design:open() end)
     button(f, 363, 563, 145, "Center window", function()
         options.x, options.y = nil, nil
         placeWindow()
@@ -300,6 +309,90 @@ local function input(x, width, title, length, value, changed, parent)
     if changed then box:SetScript("OnTextChanged", changed) end
     box.hint = hint
     return box
+end
+
+local function makeDesign()
+    local f = CreateFrame("Frame",nil,win)
+    f:SetAllPoints()
+    f:Hide()
+    local path = "Interface\\WyftMedia\\Background.tga"
+    local draft, loaded
+    label(f,22,84,465,"GameFontNormalLarge"):SetText("Listing appearance")
+    local message = label(f,22,173,650,"GameFontHighlightSmall")
+    local sample = label(f,48,259,590,"GameFontNormalLarge")
+    local sub = label(f,48,290,590)
+    local text = input(22,170,"Text hex or blank",7,"",nil,f)
+    local function paint(prefs,visible)
+        if prefs.art and visible and loaded == nil then
+            local ok,result = pcall(picture.SetTexture,picture,path)
+            loaded = ok and result ~= false and (not picture.GetTexture or picture:GetTexture() ~= nil)
+        end
+        local active = visible and prefs.art and loaded or false
+        picture:SetShown(active)
+        shade:SetShown(active)
+        shade:SetColorTexture(0,0,0,(prefs.dim or 50)/100)
+        listingColor = prefs.listingColor or (active and "ffffff" or nil)
+        return active
+    end
+    function f:apply()
+        return paint(options,panel=="Ride")
+    end
+    local preview
+    local art = button(f,204,135,156,"",function()
+        draft.art = not draft.art
+        preview()
+    end)
+    local dim = button(f,369,135,136,"",function()
+        draft.dim = ((draft.dim or 50)+10)%100
+        preview()
+    end)
+    local function update()
+        local value = text:GetText():gsub("^#","")
+        if value~="" and not value:match("^%x%x%x%x%x%x$") then
+            message:SetText("Enter six hex digits, e.g. FFE6A3, or leave blank for automatic text.")
+            return false
+        end
+        draft.listingColor = value~="" and value or nil
+        local active = paint(draft,true)
+        style.caption(art,draft.art and "Remove image" or "Use image")
+        style.caption(dim,"Shade: "..(draft.dim or 50).."%")
+        dim:SetEnabled(active)
+        listingInk(sample,"Player name   /   lvl 36")
+        listingInk(sub,"Engineering 145    /    Ironforge    /    1g 50s    /    2 waiting",true)
+        if draft.art and not active then
+            message:SetText("Cannot load "..path..". Check the file and restart WoW.")
+            return false
+        end
+        message:SetText("Local image: "..path.."   /   Restart WoW after adding or replacing it.")
+        return true
+    end
+    preview = function() text:ClearFocus(); return update() end
+    text:SetScript("OnEnterPressed",preview)
+    button(f,514,135,151,"Preview",preview)
+    local function close()
+        text:ClearFocus()
+        f:Hide()
+        reset()
+    end
+    button(f,511,79,155,"Cancel",close)
+    button(f,22,562,170,"Reset appearance",function()
+        options.art,options.dim,options.listingColor = nil,nil,nil
+        close()
+    end)
+    button(f,510,562,155,"Save appearance",function()
+        if not preview() then return end
+        options.art,options.dim,options.listingColor = draft.art,draft.dim,draft.listingColor
+        close()
+    end)
+    function f:open()
+        settings:Hide()
+        self:Show()
+        draft = {art=options.art,dim=options.dim}
+        text:SetText(options.listingColor or "")
+        loaded = nil
+        preview()
+    end
+    return f
 end
 
 local function makeLocationMenu()
@@ -641,6 +734,7 @@ local function show(tab)
     professionMenu:Hide()
     locationMenu:Hide()
     picker:Hide()
+    design:Hide()
     if tab == "Settings" or (options.theme == "match" and not win:IsShown()) then
         style.scan()
         style.apply(options)
@@ -888,14 +982,16 @@ function W.refresh(paging)
     viewToggle:SetShown(panel == "Ride")
     style.caption(viewToggle,options.listView and "Card view" or "List view")
     if panel ~= "Ride" then listings:Hide() end
-    settings:SetShown(configuring and not picker:IsShown())
+    local editing = design:IsShown()
+    local customArt = not editing and design:apply()
+    settings:SetShown(configuring and not picker:IsShown() and not editing)
     for _,widget in ipairs({summary,detail,previous,counter,following,feedback}) do
         widget:SetShown(not configuring)
     end
     if configuring then
         for _,r in ipairs(rows) do r:Hide() end
         empty:Hide()
-        if not picker:IsShown() then settings:refresh() end
+        if settings:IsShown() then settings:refresh() end
         return
     end
     if panel == "Ride" then
@@ -940,8 +1036,9 @@ function W.refresh(paging)
         elseif filter or search:GetText() ~= "" or maximum:GetText() ~= "" then
             heading, hint = "No matching notices", "Try another service, location or price."
         end
-        ink(empty.heading, heading)
-        ink(empty.hint, hint, true)
+        local drawText = panel=="Ride" and listingInk or ink
+        drawText(empty.heading, heading)
+        drawText(empty.hint, hint, true)
         empty.icon:SetShown(not options.noIcons)
     end
     local count = panel == "Ride" and (options.listView and 10 or 6) or (options.roomy and 6 or 8)
@@ -950,7 +1047,7 @@ function W.refresh(paging)
     if panel == "Ride" then
         for _,r in ipairs(rows) do r:Hide() end
         if #results == 0 then listings:Hide()
-        else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil) end
+        else listings:draw(results,(page-1)*count+1,options,filter=="craft" and profession or nil,customArt) end
     else
         for i, r in ipairs(rows) do
             local index = (page-1)*count + i
@@ -960,7 +1057,7 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.8.1 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.9.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
@@ -1077,6 +1174,13 @@ local function makeWindow()
     board = win:CreateTexture(nil, "BORDER")
     board:SetAllPoints()
     board:SetTexture("Interface\\AddOns\\Wyft\\Board")
+    picture = win:CreateTexture(nil,"ARTWORK",nil,1)
+    picture:SetPoint("TOPLEFT",18,-209)
+    picture:SetSize(654,345)
+    shade = win:CreateTexture(nil,"ARTWORK",nil,2)
+    shade:SetAllPoints(picture)
+    picture:Hide()
+    shade:Hide()
     classic = CreateFrame("Frame", nil, win, "BackdropTemplate")
     classic:SetAllPoints()
     classic:SetFrameLevel(win:GetFrameLevel())
@@ -1214,7 +1318,7 @@ function W.init()
     detail = label(win, 22, 186, 650, "GameFontHighlightSmall")
     cancel = button(win, 566, 162, 104, "Cancel", function() W.cancel(); W.refresh() end)
     for i = 1, 8 do rows[i] = makeRow() end
-    listings = W.makeListings(win,label,button,ink,action,icons)
+    listings = W.makeListings(win,label,button,listingInk,action,icons)
     viewToggle = button(win,560,79,110,"List view",function()
         local offset = (page-1)*(options.listView and 10 or 6)
         options.listView = not options.listView
@@ -1236,6 +1340,7 @@ function W.init()
     following = button(win, 622, 561, 46, ">", function() changePage(1) end)
     SLASH_WYFT1 = "/wyft"
     settings = makeSettings()
+    design = makeDesign()
     picker = makePicker()
     locationMenu = makeLocationMenu()
     serviceMenu = makeServiceMenu()

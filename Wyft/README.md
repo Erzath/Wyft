@@ -1,4 +1,4 @@
-# Wyft 0.8.1 alpha
+# Wyft 0.9.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -22,6 +22,16 @@ service. Drag the icon around the rim to move it. Placement is per character.
 
 Open **Options** or type `/wyft config` (`/wyft options` also works).
 Changes apply immediately and are saved per character.
+
+**Listing appearance:** Choose a six-digit text color such as `#FFE6A3`, or
+leave it blank for automatic contrast. To use artwork, open the
+[backdrop maker](../docs/backdrop.html) in a browser, choose a crop and save
+`Background.tga`. With WoW closed, put the file in `Interface\WyftMedia\`
+(beside `AddOns`, not inside it). Start the game, choose **Listing appearance**
+→ **Use image**, adjust the shade, then **Preview** and **Save appearance**.
+The file is local to this game installation. **Reset appearance** restores
+the theme's listing colors and background without changing other preferences.
+No media addon is required.
 
 - **Town board** uses parchment and a wooden frame. **Classic** uses the game's
   dark dialog frame and gold text.

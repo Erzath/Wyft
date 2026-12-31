@@ -130,7 +130,8 @@ local function layout(r,i,compact,hideIcons)
     if compact then
         r.surface:SetColorTexture(town and 0.25 or 0.7,0.35,0.3,i%2==0 and 0.13 or 0.025)
     else
-        if town then r.surface:SetColorTexture(1,0.91,0.70,0.47)
+        if r.customArt then r.surface:SetColorTexture(0,0,0,0.14)
+        elseif town then r.surface:SetColorTexture(1,0.91,0.70,0.47)
         else r.surface:SetColorTexture(0.15,0.19,0.23,0.80) end
         r.band:SetColorTexture(town and 0.25 or 0.045,town and 0.12 or 0.07,town and 0.055 or 0.09,0.96)
         r.rule:SetColorTexture(0.77,0.54,0.22,0.8)
@@ -196,9 +197,10 @@ function W.makeListings(parent,label,button,ink,action,icons)
         r:SetScript("OnLeave",function() GameTooltip:Hide() end)
     end
 
-    function board:draw(results,first,options,selected)
+    function board:draw(results,first,options,selected,customArt)
         local compact = options.listView == true
-        local changed = self.compact ~= compact or self.theme ~= options.theme or self.noIcons ~= options.noIcons
+        local changed = self.compact ~= compact or self.theme ~= options.theme or self.noIcons ~= options.noIcons or self.customArt ~= customArt
+        self.customArt = customArt
         self.compact,self.theme,self.noIcons = compact,options.theme,options.noIcons
         self:Show()
         header:SetShown(compact)
@@ -206,6 +208,7 @@ function W.makeListings(parent,label,button,ink,action,icons)
         for i,r in ipairs(pool) do
             if changed then
                 r.theme = options.theme
+                r.customArt = customArt
                 layout(r,i,compact,options.noIcons)
             end
             local item = (compact or i<=6) and results[first+i-1] or nil
@@ -223,8 +226,8 @@ function W.makeListings(parent,label,button,ink,action,icons)
                     ink(r.nameText,name)
                     ink(r.identity,p and r.who or "",true)
                 else
-                    r.nameText:SetText("|cffffdf99" .. name .. "|r")
-                    r.identity:SetText("|cfff5ecdc" .. r.who .. "|r")
+                    ink(r.nameText,name,false,"ffdf99")
+                    ink(r.identity,r.who,true,"f5ecdc")
                     local tint = p and RAID_CLASS_COLORS and RAID_CLASS_COLORS[p.class]
                     if tint then r.rule:SetColorTexture(tint.r,tint.g,tint.b,0.9)
                     else r.rule:SetColorTexture(0.77,0.54,0.22,0.8) end

@@ -42,7 +42,14 @@ function widget:GetRegions() end
 function widget:GetFontString() self.label=self.label or frame(); return self.label end
 widget.SetTextColor, widget.HookScript = noop, noop
 widget.SetFrameLevel, widget.RegisterForClicks, widget.ClearAllPoints = noop, noop, noop
-widget.SetTexture, widget.SetHighlightTexture, widget.SetTexCoord = noop, noop, noop
+widget.SetHighlightTexture, widget.SetTexCoord = noop, noop
+local missingArt = false
+function widget:SetTexture(path)
+    if missingArt and path=="Interface\\WyftMedia\\Background.tga" then return false end
+    self.texture = path
+    return true
+end
+function widget:GetTexture() return self.texture end
 widget.SetBackdrop, widget.SetShadowOffset = noop, noop
 widget.SetClampRectInsets, widget.SetFontString = noop, noop
 function widget:GetFrameLevel() return 1 end
@@ -497,6 +504,35 @@ assert(#lastPage==2)
 local eleventh = lastPage[1].item
 crowd.click("Card view")
 assert(#crowd.visibleListings()==6 and crowd.visibleListings()[5].item==eleventh)
+-- Artwork and listing text work without any media libraries.
+crowd.click("Options")
+crowd.click("Listing appearance")
+crowd.click("Use image")
+crowd.click("Shade: 50%")
+crowd.input("Text hex or blank","#FFE6A3")
+crowd.click("Save appearance")
+assert(crowd.db.display.art and crowd.db.display.dim==60)
+crowd.click("Browse")
+local sample = crowd.visibleListings()[1]
+assert(sample.nameText.text:find("FFE6A3") and sample.service.text:find("FFE6A3"))
+crowd.click("List view")
+assert(crowd.visibleListings()[1].location.text:find("FFE6A3"))
+crowd.click("Options")
+crowd.click("Listing appearance")
+crowd.input("Text hex or blank","invalid")
+crowd.click("Save appearance")
+crowd.click("Cancel")
+assert(crowd.db.display.listingColor=="FFE6A3")
+crowd.click("Listing appearance")
+crowd.click("Reset appearance")
+assert(crowd.db.display.listView and not crowd.db.display.art and not crowd.db.display.listingColor)
+missingArt = true
+crowd.click("Listing appearance")
+crowd.click("Use image")
+crowd.click("Save appearance")
+crowd.click("Cancel")
+assert(not crowd.db.display.art)
+missingArt = false
 local media = {Naowh="Naowh.ttf",["PT Sans"]="PT.ttf",["Other Font"]="Other.ttf"}
 local ui = client("Styles","MAGE",{display={classic=true},history={},total=0,completed=0},media)
 assert(ui.db.display.theme=="classic")
