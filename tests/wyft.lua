@@ -68,6 +68,7 @@ local function client(name, class, saved, fonts, profile, faction)
         GetNormalizedRealmName=function() return "Realm" end, UnitName=function() return name end,
         UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
         UnitLevel=function() return 57 end,
+        GetItemCount=function(id,bank) assert(not bank);return id==4357 and 5 or 0 end,
         UnitRace=function() return "Human","Human" end, UnitSex=function() return 3 end,
         GetProfessions=function() return 1,2 end,
         GetProfessionInfo=function(slot)
@@ -191,6 +192,21 @@ do
     c.input("Item or reagent","Lionheart Helm")
     c.click("Find crafters")
     assert(not pcall(c.click,"Crafting"))
+    c.open("orders")
+    c.click("Select")
+    c.input("Crafts","0")
+    c.click("Save draft")
+    assert(not c.db.orderDraft)
+    c.input("Crafts","2")
+    c.input("Total tip (gold)","15.50")
+    c.input("Meeting point","Ironforge")
+    c.click("Save draft")
+    assert(c.db.orderDraft.spell==16729 and c.db.orderDraft.fee==1550 and c.db.orderDraft.place=="Ironforge")
+    c.click("Back to recipes")
+    c.click("Resume draft")
+    local mats=c.materials(c.recipes[3919],3)
+    assert(c.recipes[3919].makes==2 and mats[1].need==3 and mats[1].owned==5)
+    assert(#packets==0)
     clients.Catalog=nil
 end
 local driver = client("Warlock","WARLOCK")

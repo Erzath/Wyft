@@ -12,6 +12,16 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
     local filters,buttons,rows,matches,offset = {},{},{},{},0
     local title = label(browser,22,84,460,"GameFontNormalLarge")
     title:SetText("Work Orders   /   Recipe browser")
+    local draft = W.makeDraft(f,label,button,input,ink,function() f:open() end)
+    local function edit(r,saved)
+        browser:Hide()
+        GameTooltip:Hide()
+        draft:open(r,saved)
+    end
+    local resume=button(browser,523,79,144,"Resume draft",function()
+        local saved=WyftDB.orderDraft
+        if saved and W.recipes[saved.spell] then edit(W.recipes[saved.spell],saved) end
+    end)
     local info = label(browser,22,173,645,"GameFontHighlightSmall")
     local count = label(browser,234,568,220)
     count:SetJustifyH("CENTER")
@@ -96,17 +106,21 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         row.icon=row:CreateTexture(nil,"ARTWORK")
         row.icon:SetPoint("TOPLEFT",5,-4)
         row.icon:SetSize(32,32)
-        row.title=label(row,46,4,434,"GameFontNormal")
-        row.desc=label(row,46,22,434,"GameFontHighlightSmall")
+        row.title=label(row,46,4,359,"GameFontNormal")
+        row.desc=label(row,46,22,359,"GameFontHighlightSmall")
         row:EnableMouse(true)
         row:SetScript("OnEnter",function() if row.recipe then W.recipeTooltip(row,row.recipe) end end)
         row:SetScript("OnLeave",function() GameTooltip:Hide() end)
-        button(row,490,8,148,"Find crafters",function() find(row.recipe) end)
+        button(row,408,8,130,"Find crafters",function() find(row.recipe) end)
+        button(row,543,8,98,"Select",function() edit(row.recipe) end)
     end
     function f:open()
+        draft:Hide()
+        browser:Show()
         self:Show()
         menu:Hide()
         if not catalogReady then search();catalogReady=true end
+        resume:SetEnabled(WyftDB.orderDraft~=nil and W.recipes[WyftDB.orderDraft.spell]~=nil)
     end
     f:SetScript("OnHide",function() query:ClearFocus() end)
     return f

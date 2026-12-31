@@ -1,4 +1,4 @@
-# Wyft 0.14.0 alpha
+# Wyft 0.15.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -131,6 +131,13 @@ material to narrow results. **Find crafters** sets the profession and minimum
 skill in Crafting. Check their native link for actual recipe knowledge.
 Data: LibForeverProfessions and AllTheThings, build 1.60.1.71619. See
 `WorkOrders/Credits.txt` for sources and attribution. No library install needed.
+
+**Select** a recipe to see its required materials. Enter the number of crafts
+(not output items); the preview accounts for batch sizes. **Check bags** reads
+current inventory, excluding the bank. A question mark means unavailable.
+Set a total tip, material preference, meeting point and optional note. **Save
+draft** stores one draft per character, replacing the last. **Resume draft**
+restores it. Saving a draft never broadcasts it.
 
 ## Crafting
 

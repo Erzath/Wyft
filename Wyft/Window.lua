@@ -1180,7 +1180,7 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.14.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.15.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
