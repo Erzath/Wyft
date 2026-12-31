@@ -11,6 +11,24 @@ local function key(name)
     return name:lower()
 end
 
+-- Personal preferences never enter the advertisement or ranking protocol.
+function W.preference(name)
+    return WyftDB.providers[key(name)]
+end
+
+function W.setPreference(name,field,value)
+    local id = key(name)
+    local record = WyftDB.providers[id] or {}
+    record[field] = value or nil
+    WyftDB.providers[id] = next(record) and record or nil
+    W.dirty = true
+end
+
+function W.avoided(name)
+    local record = W.preference(name)
+    return record and record.avoid
+end
+
 local function token()
     serial = serial + 1
     return time() .. "-" .. serial
@@ -141,6 +159,7 @@ local function liveOffer(row)
 end
 
 function W.book(row)
+    if W.avoided(row.name) then return W.notice("Remove Avoid before booking this provider.") end
     if W.ride or next(listings) or #queue > 0 then return W.notice("Finish current bookings first.") end
     local current = liveOffer(row)
     if not current or current.waiting >= W.capacity or current ~= row or row.service == "craft" then
@@ -219,6 +238,7 @@ function W.customerAlert(cycle, play)
 end
 
 local function enqueue(name, id, manual, row)
+    if W.avoided(name) then return false end
     if not row or (row.service == "craft" and not manual) or #queue >= W.capacity or key(name) == me then return false end
     for _, q in ipairs(queue) do if key(q.name) == key(name) then return false end end
     queue[#queue+1] = {name=name, id=id, row=row, manual=manual, expires=GetTime()+75}
@@ -471,6 +491,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         me, faction = key(UnitName("player")), UnitFactionGroup("player")
         W.class = select(2, UnitClass("player"))
         WyftDB.prices = WyftDB.prices or {}
+        WyftDB.providers = WyftDB.providers or {}
         WyftDB.books = WyftDB.books or {}
         if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
             WyftDB.prices.summon = WyftDB.price

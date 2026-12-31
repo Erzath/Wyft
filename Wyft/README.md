@@ -1,4 +1,4 @@
-# Wyft 0.11.0 alpha
+# Wyft 0.12.0 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -174,6 +174,17 @@ Enter. Wyft shares the link immediately if that profession is already listed.
 - `/wyft history` shows up to 100 recent completions, plus lifetime provider
   totals. These are quoted prices, not measured gold income. This data and
   the last prices are stored per character in `WyftDB`.
+
+## Private provider preferences
+
+Right-click a card or row to bookmark a player, give them a personal rating
+from 1 to 5, or avoid them. These preferences are saved on this character
+only. Click **All providers** to cycle through bookmarks, ratings of 4 or 5,
+avoided players, and back to all. These filters show active offers only.
+Avoid hides the player's offers and declines new requests without cancelling
+existing bookings. To undo it, right-click their offer in **Avoided** and
+click **Remove avoid**, or use `/wyft unavoid Name` even if they're offline.
+Preferences are never broadcast or used to rank offers.
 
 ## What determines order?
 

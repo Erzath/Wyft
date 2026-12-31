@@ -96,7 +96,16 @@ function W.qualifiedProfession(row,profession,minimum)
     end
 end
 
-function W.search(query, limit, fastest, category, minSkill, profession, destination, zone, spot)
+local function includeProvider(name,mode)
+    local pref = W.preference(name)
+    if mode == "Avoided" then return pref and pref.avoid end
+    if pref and pref.avoid then return false end
+    if mode == "Bookmarks" then return pref and pref.bookmark end
+    if mode == "Rated 4+" then return pref and (pref.rating or 0)>=4 end
+    return true
+end
+
+function W.search(query, limit, fastest, category, minSkill, profession, destination, zone, spot, mode)
     local rows = {}
     local term = query:lower()
     for _, row in pairs(W.offers) do
@@ -108,6 +117,7 @@ function W.search(query, limit, fastest, category, minSkill, profession, destina
                 or (destination == "Stormwind" and row.spec:lower() == "stormwind city"))
            and (row.service ~= "lock" or tonumber(row.spec) >= (minSkill or 0))
            and row.expires > GetTime() and row.waiting < W.capacity and row.fare <= limit
+           and includeProvider(row.name,mode)
            and (term == "" or W.location(row):lower():find(term, 1, true) or row.name:lower():find(term,1,true)) then
             rows[#rows + 1] = row
         end

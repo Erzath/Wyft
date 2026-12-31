@@ -187,6 +187,7 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation)
         r:EnableMouse(true)
         r:SetScript("OnMouseDown",remember)
         r:SetScript("OnMouseUp",function(_,mouse)
+            if mouse=="RightButton" and r.item and r:IsMouseOver() then action(r,3) end
             if mouse=="LeftButton" and r.item and r.item.service=="craft" and r:IsMouseOver() then action(r,1) end
             r.pressed=nil
         end)
@@ -202,6 +203,13 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation)
                 GameTooltip:AddLine("View opens the profession. Fee excludes materials.")
             end
             GameTooltip:AddLine(W.money(item.fare) .. "   /   " .. item.waiting .. " waiting")
+            local pref = W.preference(item.name)
+            if pref then
+                if pref.bookmark then GameTooltip:AddLine("Bookmarked") end
+                if pref.rating then GameTooltip:AddLine("Your rating: "..pref.rating.."/5") end
+                if pref.avoid then GameTooltip:AddLine("Avoided",1,0.4,0.4) end
+            end
+            GameTooltip:AddLine("Right-click to bookmark, rate or avoid.",0.5,0.9,1)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave",function() GameTooltip:Hide() end)
@@ -265,7 +273,7 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation)
                     (item.waiting==0 and "No queue" or item.waiting .. " waiting"),true)
                 r.view:SetShown(craft)
                 style.caption(r.book,craft and "Whisper" or "Book")
-                r.book:SetEnabled(craft or (not W.ride and not next(W.activeOffers) and #W.queue==0))
+                r.book:SetEnabled(not W.avoided(item.name) and (craft or (not W.ride and not next(W.activeOffers) and #W.queue==0)))
             end
         end
     end

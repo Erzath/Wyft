@@ -18,6 +18,7 @@ local serviceMenu, serviceFilter, refine, refineLabel
 local portalButton, portalLabel, destination
 local listings, viewToggle
 local sidebar, categoryTitle
+local providerMenu, providerFilter, providerMode
 local sidebarWidth = 174
 local gold, muted = "ffcf57", "f5deb1"
 local icons = {
@@ -758,7 +759,61 @@ local function makeCraftSetup()
     return f
 end
 
+local function makeProviderMenu()
+    local f = CreateFrame("Frame",nil,win)
+    f:SetPoint("TOPLEFT",66,-229)
+    f:SetSize(558,194)
+    f:SetFrameLevel(win:GetFrameLevel()+22)
+    f:EnableMouse(true)
+    fill(f,0.045,0.065,0.08,1)
+    f:Hide()
+    local title = label(f,16,15,410,"GameFontNormalLarge")
+    local hint = label(f,16,49,528,"GameFontHighlightSmall")
+    local name
+    local function change(field,value)
+        W.setPreference(name,field,value)
+        f:update()
+        reset()
+    end
+    button(f,446,11,96,"Close",function() f:Hide() end)
+    local bookmark = button(f,16,78,246,"Bookmark",function()
+        local record = W.preference(name)
+        change("bookmark",not (record and record.bookmark))
+    end)
+    local avoid = button(f,274,78,268,"Avoid",function()
+        local record = W.preference(name)
+        change("avoid",not (record and record.avoid))
+    end)
+    local rating = label(f,16,120,530)
+    local scores = {}
+    for i=1,5 do
+        scores[i] = button(f,16+(i-1)*70,150,64,i.."/5",function() change("rating",i) end)
+        scores[i].wyftSelected = true
+    end
+    button(f,366,150,176,"Clear rating",function() change("rating",nil) end)
+    function f:update()
+        local record = W.preference(name) or {}
+        title:SetText(name)
+        hint:SetText("Private on this character. Avoid hides listings and declines new requests.")
+        style.caption(bookmark,record.bookmark and "Remove bookmark" or "Bookmark")
+        style.caption(avoid,record.avoid and "Remove avoid" or "Avoid")
+        rating:SetText("Your rating: "..(record.rating and record.rating.."/5" or "Not rated"))
+        for i,b in ipairs(scores) do b:SetEnabled(record.rating~=i) end
+    end
+    function f:open(item)
+        GameTooltip:Hide()
+        locationMenu:Hide()
+        serviceMenu:Hide()
+        professionMenu:Hide()
+        name = item.name
+        self:update()
+        self:Show()
+    end
+    return f
+end
+
 local function show(tab)
+    providerMenu:Hide()
     W.cancelTradeLink()
     serviceMenu:Hide()
     professionMenu:Hide()
@@ -804,6 +859,7 @@ local function action(row, n)
     end
     if not item then return end
     if panel == "Ride" then
+        if n==3 then return providerMenu:open(item) end
         if item.service == "craft" then
             local code = filter == "craft" and profession or nil
             W.cancelTradeLink()
@@ -1034,7 +1090,7 @@ function W.refresh(paging)
         local limit = cap == "" and math.huge or W.price(cap)
         local minimum = filter == "lock" and skill:GetText() or browsingCrafts and craftSkill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
-        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination,browseZone,browseSpot) end
+        if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination,browseZone,browseSpot,providerMode) end
         local message = #results .. " matches   /   Exact ties shuffled"
         if not validSkill then message = "Enter a numeric minimum skill."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
@@ -1065,6 +1121,8 @@ function W.refresh(paging)
             hint = next(W.activeOffers) and "Requests for all your services appear here in arrival order." or
                 (offering and "Review your details and click Post " .. W.services[offering].name .. "."
                 or "Choose your service at the top of the board.")
+        elseif providerMode then
+            heading,hint = "No matching providers","Only active offers are shown. Cycle the provider filter to All providers."
         elseif browsingCrafts then
             heading = "No matching crafters"
             hint = d and "Your own listing is managed under Offer." or "Choose another profession or click List professions above."
@@ -1092,10 +1150,11 @@ function W.refresh(paging)
     counter:SetText(page .. " / " .. pages)
     previous:SetEnabled(page > 1)
     following:SetEnabled(page < pages)
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.11.0 alpha   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft 0.12.0 alpha   /   Customize in Options"))
 end
 
 local function choose(id)
+    providerMenu:Hide()
     serviceMenu:Hide()
     professionMenu:Hide()
     locationMenu:Hide()
@@ -1308,11 +1367,27 @@ local function makeControls()
             offerX = offerX + 103
         end
     end
-    local function openLocation() serviceMenu:Hide(); professionMenu:Hide(); locationMenu:open() end
+    local function openLocation() providerMenu:Hide(); serviceMenu:Hide(); professionMenu:Hide(); locationMenu:open() end
+    local modes = {["All providers"]="Bookmarks",Bookmarks="Rated 4+",["Rated 4+"]="Avoided"}
+    providerFilter = button(win,202,79,149,"All providers",function(self)
+        providerMenu:Hide()
+        providerMode = modes[providerMode or "All providers"]
+        style.caption(self,providerMode or "All providers")
+        reset()
+    end)
+    providerFilter:HookScript("OnEnter",function(self)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText("Private provider filters")
+        GameTooltip:AddLine("Click to cycle: all, bookmarks, rated 4+, avoided.",1,1,1,true)
+        GameTooltip:AddLine("Right-click a listing to change your preferences.",1,1,1,true)
+        GameTooltip:Show()
+    end)
+    providerFilter:HookScript("OnLeave",function() GameTooltip:Hide() end)
     search = input(22, 164, "Search listings", 160, "", reset)
     locationFilter = button(win,357,79,197,"Any location",openLocation)
     refineLabel = label(win,194,119,130,"GameFontNormalSmall")
     refine = button(win,192,135,132,"Any service",function()
+        providerMenu:Hide()
         if filter == "craft" then professionMenu:open() else serviceMenu:open() end
     end)
     listCraft = button(win,518,162,152,"List professions",function()
@@ -1344,7 +1419,7 @@ local function makeControls()
         if W.activeOffers[offering] then W.stop(offering) else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
-    controls = {Ride={sidebar,categoryTitle,search,locationFilter,maximum,order,skill,craftSkill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,portalButton,portalLabel}}
+    controls = {Ride={sidebar,categoryTitle,providerFilter,search,locationFilter,maximum,order,skill,craftSkill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,portalButton,portalLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 
@@ -1382,6 +1457,7 @@ function W.init()
     locationMenu = makeLocationMenu()
     serviceMenu = makeServiceMenu()
     professionMenu = makeProfessionMenu()
+    providerMenu = makeProviderMenu()
     craftSetup = makeCraftSetup()
     makeGrip()
     SlashCmdList.WYFT = function(text)
@@ -1398,6 +1474,13 @@ function W.init()
         elseif cmd == "craft" then
             show("Drive")
             chooseOffer("craft")
+        elseif cmd == "unavoid" then
+            if W.avoided(arg) then
+                W.setPreference(arg,"avoid",nil)
+                providerMenu:Hide()
+                W.notice("Avoid removed.")
+                reset()
+            else W.notice("No matching avoid. Use /wyft unavoid Name or Name-Realm.") end
         elseif cmd == "add" then W.add(arg,offering); show("Drive")
         elseif cmd == "drive" or cmd == "offer" then show("Drive")
         elseif cmd == "history" then show("History")
