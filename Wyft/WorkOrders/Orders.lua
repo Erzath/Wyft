@@ -16,6 +16,18 @@ local function changed(message)
     end
 end
 
+local function inviteBuyer(name)
+    if (UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) then
+        return name.." is already in your group."
+    end
+    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
+    if invite and not InCombatLockdown() then
+        local ok,result=pcall(invite,name)
+        if ok and result~=false then return "Party invite requested for "..name.."." end
+    end
+    return "Invite manually: /invite "..name
+end
+
 -- The buyer owns one immutable listing. A claim has a second, private ID.
 -- Reopening always issues a new listing ID, invalidating late claim replies.
 function W.initOrders(send,key,token,identifier,valid,faction)
@@ -174,7 +186,7 @@ function W.initOrders(send,key,token,identifier,valid,faction)
             row.state,row.timeout,row.ping="Claimed",now+75,now+20
             if O.available[from] and O.available[from].id==id then O.available[from]=nil end
             W.customerAlert(false,true)
-            changed("Claim confirmed by "..sender..".")
+            changed("Claim confirmed. "..inviteBuyer(row.peer))
         elseif row==claim and (kind=="JX" or (kind=="JD" and row.state=="Pending")) then
             if row.state=="Claimed" then record(row,"Cancelled") end
             O.claimed=nil

@@ -1,4 +1,4 @@
-# Wyft 0.19.0
+# Wyft 0.19.1 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -155,7 +155,9 @@ meeting point and notes to other Wyft users on your faction. Keep private
 information out of notes. You can have one active order and one claim.
 **Available** shows nearby channel users' orders as they arrive (allow 25
 seconds). Click **Details** then **Claim order** only if you know the recipe.
-The customer's addon confirms the first claim it accepts. Wait for confirmation
+The customer's addon confirms the first claim it accepts. The confirmed
+crafter's client requests a party invite for the customer unless already grouped
+together. If blocked, use `/invite Name`. Wait for confirmation
 under **Claimed**, whisper to arrange the trade and both click **Confirm
 completion** afterward. Trading, payment and crafting are manual.
 

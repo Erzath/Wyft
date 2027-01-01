@@ -88,9 +88,10 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         C_Texture={GetAtlasInfo=function() return true end},
         C_SpellBook={IsSpellKnown=function(id) return id ~= w.unlearned end},
         GetRealZoneText=function() return w.zone or "Tanaris" end, strsplit=split,
-        GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return false end,
+        GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return w.combat or false end,
+        UnitInParty=function(target) return target==w.grouped end,
         JoinTemporaryChannel=function(channel) w.joined=channel end,
-        InviteUnit=function(target) w.invited=target end, date=os.date,
+        InviteUnit=function(target) w.invited=target;w.invites=(w.invites or 0)+1 end, date=os.date,
         ChatFrame_SendTell=function(target) w.tell=target end,
         UnitGUID=function(unit) if unit=="player" or unit==w.nearby then return w.guid or "Player-1234-ABCD1234" end end,
         SetItemRef=function(payload,text,mouse)
@@ -408,11 +409,15 @@ do
     one.click("Details")
     one.click("Claim order")
     two.orders.claim(two.orders.available["buyer-realm"])
+    assert(not one.invited and not two.invited)
     deliver()
     assert(buyer.orders.mine.peer=="One" and one.orders.claimed.state=="Claimed" and not two.orders.claimed)
+    assert(one.invited=="Buyer" and not two.invited and not buyer.invited)
     assert(#buyer.sounds==1 and #one.sounds==1)
     assert(not next(two.orders.available))
     local claim=one.orders.claimed
+    one.event(nil,"CHAT_MSG_ADDON",one.prefix,"JAB|"..claim.id.."|"..claim.nonce,"WHISPER","Buyer")
+    assert(one.invites==1)
     buyer.event(nil,"CHAT_MSG_ADDON",buyer.prefix,"JRC|"..claim.id.."|"..claim.nonce,"WHISPER","Two")
     assert(buyer.orders.mine.peer=="One")
     one.click("Release claim")
@@ -421,8 +426,10 @@ do
     buyer.click("Reopen order")
     deliver()
     assert(buyer.orders.mine.id~=order.id)
+    two.grouped="Buyer"
     two.orders.claim(two.orders.available["buyer-realm"])
     deliver()
+    assert(two.orders.claimed.state=="Claimed" and not two.invited)
     two.click("Claimed")
     two.click("Confirm completion")
     deliver()
@@ -445,8 +452,11 @@ do
     assert(buyer.db.orderHistory[1].status=="Expired")
     buyer.orders.post(buyer.db.orderDraft)
     deliver()
+    one.combat=true
     one.orders.claim(one.orders.available["buyer-realm"])
     deliver()
+    assert(one.invites==1 and one.orders.claimed.state=="Claimed" and one.message:find("/invite Buyer"))
+    one.combat=false
     now=now+76
     buyer.tick()
     one.tick()

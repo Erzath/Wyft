@@ -28,7 +28,7 @@ a whisper for you to review and send.
 
 **[Work Orders](Wyft/README.md#work-orders):** Use `/wyft orders` to search
 2,234 Forever recipes, check materials against your bags and post a request.
-Crafters can claim an order and arrange the trade by whisper. Both players
+The confirmed crafter invites the customer automatically. Both players
 confirm completion. No additional addon is required.
 
 List multiple services at once with separate prices and a shared queue.
