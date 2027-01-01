@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.18.4"
+W.version=(metadata and metadata("Wyft","Version")) or "0.18.5-alpha"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -615,6 +615,20 @@ local function makePicker()
     return f
 end
 
+-- Keep the native panel above our normally DIALOG-level board.
+local watchedProfession
+function W.followProfessionFrame()
+    local frame=ProfessionsFrame
+    if not frame then return end
+    if watchedProfession~=frame then
+        watchedProfession=frame
+        frame:HookScript("OnHide",function()
+            if watchedProfession==frame then win:SetFrameStrata("DIALOG") end
+        end)
+    end
+    if frame:IsShown() then win:SetFrameStrata("LOW") end
+end
+
 function W.showProfession(item,code)
     W.cancelTradeLink()
     local current = false
@@ -623,9 +637,7 @@ function W.showProfession(item,code)
     end
     if not current then return W.notice("This crafter's listing changed. Choose again.") end
     GameTooltip:Hide()
-    if not item.links or not item.links[code] then
-        W.requestTradeLink(item,code)
-    elseif not W.openTrade(item,code) then
+    if not W.openTrade(item,code) then
         W.requestTradeLink(item,code)
     end
 end
@@ -850,11 +862,6 @@ local function show(tab)
     if panel ~= "Settings" then W.connect() end
 end
 
-function W.showSharedBook(row,code,known)
-    show("Orders")
-    orders:shared(row,code,known,function() show("Ride") end)
-end
-
 local function drawList(offset,scrollOnly)
     local last = math.max(0,#results-10)
     offset = math.max(0,math.min(last,offset))
@@ -897,8 +904,7 @@ local function action(row, n)
             local code = filter == "craft" and profession or nil
             W.cancelTradeLink()
             if n == 2 then
-                if ChatFrame_SendTell then ChatFrame_SendTell(item.name)
-                else W.notice("Whisper with /w " .. item.name .. " followed by your message.") end
+                W.whisperCrafter(item.name)
             elseif code or #item.spec == 1 then W.showProfession(item,code or item.spec)
             else professionMenu:open(item) end
         else W.book(item) end

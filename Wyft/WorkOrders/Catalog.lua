@@ -42,7 +42,7 @@ function W.setRecipeIcon(texture,r)
 end
 
 -- Build once on first use. No game cache requests or network traffic in searches.
-function W.findRecipes(query,filters,known)
+function W.findRecipes(query,filters)
     if not catalog then
         W.loadRecipes()
         catalog = {}
@@ -60,7 +60,7 @@ function W.findRecipes(query,filters,known)
     local matches = {}
     local term = query:lower()
     for _,r in ipairs(catalog) do
-        if (not known or known[r.id]) and (not filters.prof or filters.prof==r.prof) and (not filters.kind or filters.kind==r.kind)
+        if (not filters.prof or filters.prof==r.prof) and (not filters.kind or filters.kind==r.kind)
             and (not filters.slot or filters.slot==r.slot) and (not filters.material or filters.material==r.material)
             and (term=="" or r.search:find(term,1,true)) then
             matches[#matches+1]=r

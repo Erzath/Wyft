@@ -27,6 +27,7 @@ function widget:Hide() self.visible = false end
 function widget:SetShown(v) self.visible = v end
 function widget:IsShown() return self.visible and (not self.parent or self.parent:IsShown()) end
 function widget:SetEnabled(v) self.disabled = not v end
+function widget:SetFrameStrata(v) self.strata=v end
 function widget:IsEnabled() return not self.disabled end
 function widget:IsMouseOver() return false end
 function widget:GetFont() return self.font or "Game.ttf", self.fontSize or 12, "" end
@@ -100,10 +101,8 @@ local function client(name, class, saved, fonts, profile, faction, rules)
             CanTradeSkillListLink=function() return not w.notReady end,
             GetTradeSkillListLink=function() return w.tradeLink end,
             IsTradeSkillLinked=function() return w.linked,w.linkedName end,
-            GetAllRecipeIDs=function() return w.ids end,
             GetRecipeInfo=function(id)
                 if w.recipeError then error("book unavailable") end
-                if w.skills then return {recipeID=id,learned=w.skills[id]} end
                 return {recipeID=id,learned=w.learned}
             end,
             GetBaseProfessionInfo=function() return {professionID=w.profID or 171} end,
@@ -156,11 +155,21 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         w.timers={}
         for _,fn in ipairs(timers) do fn() end
     end
-    function w.hasText(text)
-        for _,o in ipairs(objects) do
-            if o.recipe and o:IsShown() and o.recipe.name==text then return true end
+    function w.nativeUI()
+        env.ChatFrameUtil={SendTell=function(target) w.nativeTell=target end}
+        env.ProfessionsFrame_LoadUI=function()
+            w.panel=frame()
+            w.panel:Hide()
+            function w.panel:HookScript(event,fn) self.scripts[event]=fn end
+            env.ProfessionsFrame=w.panel
         end
-        return false
+        env.ShowProfessionsFrame=function() w.panel:Show() end
+        env.HideUIPanel=function(panel) panel:Hide();panel.scripts.OnHide() end
+        env.DEFAULT_CHAT_FRAME={OnHyperlinkClick=function(_,payload,text,button)
+            assert(w.panel and text:find("|H"..payload.."|h",1,true))
+            w.nativeClicks=(w.nativeClicks or 0)+1
+            env.SetItemRef(payload,text,button)
+        end}
     end
     function w.visibleListings()
         local found = {}
@@ -906,9 +915,8 @@ assert(matched.edit.font=="Game.ttf" and profile.THEME.accent.g==1)
 local tailor = client("Stitch","WARRIOR")
 local patron = client("Client","HUNTER")
 patron.guid="Player-1234-FEED9876"
+patron.nativeUI()
 tailor.profID=197
-tailor.ids={2963,2387}
-tailor.skills={[2963]=true,[2387]=false}
 local link = "trade:Player-1234-ABCD1234:12180:197"
 tailor.tradeLink = "|cffffd000|H"..link.."|h[Tailoring]|h|r"
 tailor.linked = true
@@ -918,7 +926,7 @@ assert(not next(tailor.db.books))
 tailor.linked = false
 tailor.event(nil,"TRADE_SKILL_LIST_UPDATE")
 tailor.advance()
-assert(tailor.db.books.t.known[2963] and not tailor.db.books.t.known[2387])
+assert(not tailor.db.books.t.known)
 assert(tailor.db.books.t.link==link and tailor.publishedBooks()=="")
 tailor.click("Crafting")
 tailor.click("List professions")
@@ -959,13 +967,16 @@ patron.click("View")
 assert(patron.opened[1]==link and patron.opened[3]=="LeftButton" and not patron.ride)
 assert(#tailor.queue==0 and patron.window:IsShown())
 patron.advance()
-assert(patron.attempts==2)
+assert(patron.attempts==2 and patron.nativeClicks==2 and patron.panel:IsShown())
 patron.linked,patron.linkedName,patron.profID=true,"Stitch-Realm",197
 patron.advance()
-assert(#packets==0 and not patron.recipes)
+assert(#packets==0 and not patron.recipes and patron.window.strata=="LOW")
 patron.linked=false
 patron.click("Whisper")
-assert(patron.tell=="Stitch" and not pcall(patron.click,"Recipes"))
+assert(patron.nativeTell=="Stitch" and not pcall(patron.click,"Recipes"))
+patron.panel:Hide()
+patron.panel.scripts.OnHide()
+assert(patron.window.strata=="DIALOG")
 -- Lost link advertisement: View asks the crafter, without opening Wyft recipes.
 patron.open("browse")
 patron.opened,listing.links=nil,nil
@@ -973,25 +984,19 @@ patron.click("View")
 assert(not patron.catalog and packets[1][2]:match("^V|"))
 deliver()
 assert(patron.opened[1]==link and patron.window:IsShown())
--- A silent SetItemRef failure requests only the advertised crafter's book.
+-- A silent failure must never swap the board to Work Orders or request a snapshot.
 patron.advance()
 patron.advance()
-assert(#packets==1 and packets[1][2]:match("^K|") and packets[1][3]=="WHISPER")
-local bookID=packets[1][2]:match("^K|([^|]+)")
-local bits=tailor.bookPacket("t")
-assert(not patron.readBook("b",bits) and not patron.readBook("t",bits.."0"))
-patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..bookID.."|"..bits,"WHISPER","Other")
-assert(not patron.hasText("Bolt of Linen Cloth"))
-deliver()
-assert(patron.hasText("Bolt of Linen Cloth") and not patron.hasText("Linen Cloak"))
-patron.click("Whisper")
-assert(patron.tell=="Stitch")
-patron.click("Back to crafting")
+assert(#packets==0 and not patron.recipes and not patron.panel:IsShown() and patron.message:find("whisper their profession link"))
+assert(patron.visibleListings()[1].item==listing)
+tailor.event(nil,"CHAT_MSG_ADDON",tailor.prefix,"K|1-1|"..listing.token.."|t","WHISPER","Client")
+assert(#packets==0 and not tailor.recipes)
 patron.click("View")
+local attempts=patron.attempts
 patron.click("Whisper")
 patron.advance()
 patron.advance()
-assert(#packets==0 and not patron.hasText("Bolt of Linen Cloth"))
+assert(#packets==0 and patron.attempts==attempts and not patron.recipes)
 -- A Rogue can post, refresh and withdraw services independently.
 local engineer = client("Grimble Cogshank Longname","ROGUE")
 local customer = client("Tester","DRUID")

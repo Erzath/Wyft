@@ -33,15 +33,6 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
     local count = label(browser,234,568,220)
     count:SetJustifyH("CENTER")
     local prev,nextPage,query,catalogReady
-    local shared
-    local heading=CreateFrame("Frame",nil,browser)
-    heading:SetAllPoints()
-    heading:Hide()
-    local owner=label(heading,22,84,398,"GameFontNormalLarge")
-    button(heading,424,79,98,"Whisper",function()
-        if shared and ChatFrame_SendTell then ChatFrame_SendTell(shared.row.name) end
-    end)
-    button(heading,525,79,144,"Back to crafting",function() shared.back() end)
     local function draw(start)
         offset=math.max(0,math.min(start,#matches-8))
         count:SetText(#matches==0 and "No matches" or (offset+1).." - "..math.min(offset+8,#matches).." / "..#matches)
@@ -52,20 +43,17 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
             row.recipe=r
             row:SetShown(r~=nil)
             if r then
-                row.find:SetShown(not shared)
-                row.select:SetShown(not shared)
                 W.setRecipeIcon(row.icon,r)
                 ink(row.title,r.name)
                 ink(row.desc,W.professions[r.prof].." "..r.skill.."   /   "..r.kind..
                     (r.slot and "   /   "..r.slot or "")..(r.material and "   /   "..r.material or ""),true)
             end
         end
-        info:SetText(#matches==0 and "No matching recipes. Try clearing a filter." or shared and
-            "Last shared learned recipes only. Hover for materials. Confirm availability by whisper." or
+        info:SetText(#matches==0 and "No matching recipes. Try clearing a filter." or
             "Hover for materials. Skill alone does not guarantee the crafter knows this recipe.")
     end
     local function search()
-        matches=W.findRecipes(query:GetText(),filters,shared and shared.known)
+        matches=W.findRecipes(query:GetText(),filters)
         for i,key in ipairs(fields) do
             caption(buttons[i],W.professions[filters[key]] or filters[key] or defaults[i])
         end
@@ -91,7 +79,7 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         field=i
         local subset,seen,list = {},{},{}
         for j=1,i-1 do subset[fields[j]]=filters[fields[j]] end
-        for _,r in ipairs(W.findRecipes("",subset,shared and shared.known)) do
+        for _,r in ipairs(W.findRecipes("",subset)) do
             local v=r[fields[i]]
             if v and not seen[v] then seen[v]=true;list[#list+1]=v end
         end
@@ -130,32 +118,10 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         row:EnableMouse(true)
         row:SetScript("OnEnter",function() if row.recipe then W.recipeTooltip(row,row.recipe) end end)
         row:SetScript("OnLeave",function() GameTooltip:Hide() end)
-        row.find=button(row,408,8,130,"Find crafters",function() find(row.recipe) end)
-        row.select=button(row,543,8,98,"Select",function() edit(row.recipe) end)
-    end
-    function f:shared(row,code,known,back)
-        shared={row=row,known=known,back=back,filters=filters,query=query:GetText(),offset=offset}
-        filters={prof=code}
-        buttons[1]:SetEnabled(false)
-        nav:Hide()
-        resume:Hide()
-        heading:Show()
-        owner:SetText(row.name.." - "..W.professions[code])
-        query:SetText("")
-        search()
+        button(row,408,8,130,"Find crafters",function() find(row.recipe) end)
+        button(row,543,8,98,"Select",function() edit(row.recipe) end)
     end
     function f:switch(tab)
-        if shared then
-            local last=shared
-            shared=nil
-            heading:Hide()
-            resume:Show()
-            buttons[1]:SetEnabled(true)
-            filters=last.filters
-            query:SetText(last.query)
-            search()
-            draw(last.offset)
-        end
         draft:Hide()
         nav:Show()
         query:ClearFocus()
