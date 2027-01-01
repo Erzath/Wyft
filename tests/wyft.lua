@@ -167,19 +167,6 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         env.IsShiftKeyDown=function() return w.shift end
         env.C_Item.GetItemInfo=function(id) if id==2996 then return "Bolt","|Hitem:2996|h[Bolt]|h" end end
         env.C_Spell.GetSpellLink=function(id) return "|Hspell:"..id.."|h[Enchant]|h" end
-        env.ProfessionsFrame_LoadUI=function()
-            w.panel=frame()
-            w.panel:Hide()
-            function w.panel:HookScript(event,fn) self.scripts[event]=fn end
-            env.ProfessionsFrame=w.panel
-        end
-        env.ShowProfessionsFrame=function() w.panel:Show() end
-        env.HideUIPanel=function(panel) panel:Hide();panel.scripts.OnHide() end
-        env.DEFAULT_CHAT_FRAME={OnHyperlinkClick=function(_,payload,text,button)
-            assert(w.panel and text:find("|H"..payload.."|h",1,true))
-            w.nativeClicks=(w.nativeClicks or 0)+1
-            env.SetItemRef(payload,text,button)
-        end}
     end
     function w.visibleListings()
         local found = {}
@@ -344,7 +331,9 @@ do
     row.scripts.OnEnter()
     assert(viewer.tip["Wyft v0.19.0-beta"])
     viewer.start("","0","food","10")
-    viewer.open("link |Htrade:Player-1234-ABCD1234:3100:164|h[Blacksmithing]|h")
+    viewer.profID,viewer.ids,viewer.learned=164,{2660},true
+    viewer.tradeLink="|Htrade:Player-1234-ABCD1234:3100:164|h[Blacksmithing]|h"
+    viewer.open("link")
     viewer.db.books.b.listed=true
     viewer.start("","2","craft")
     local craft=viewer.activeOffers.craft
@@ -951,7 +940,9 @@ assert(tailor.db.books.t.known[2963] and not tailor.db.books.t.known[2387])
 assert(tailor.db.books.t.link==link and tailor.publishedBooks()=="")
 tailor.click("Crafting")
 tailor.click("List professions")
-tailor.click("Tailoring - Link")
+assert(tailor.message=="Saved Tailoring: 1 recipe")
+tailor.click("Continue")
+tailor.click("Tailoring - Saved: 1")
 tailor.click("Post Crafting")
 deliver()
 assert(tailor.activeOffers.craft.spec=="t")
@@ -984,31 +975,13 @@ fakeLink("item:123")
 fakeLink(link:gsub("12180","900"),"Player-1234-00000000")
 fakeLink(link:gsub(":197$",":333"))
 assert(listing.links.t==link and not listing.links.e)
-patron.click("View")
-assert(patron.opened[1]==link and patron.opened[3]=="LeftButton" and not patron.ride)
-assert(#tailor.queue==0 and patron.window:IsShown())
-patron.advance()
-assert(patron.attempts==2 and patron.nativeClicks==2 and patron.panel:IsShown())
-patron.linked,patron.linkedName,patron.profID=true,"Stitch-Realm",197
-patron.advance()
-assert(#packets==0 and not patron.recipes and patron.window.strata=="LOW")
-patron.linked=false
 patron.click("Whisper")
 assert(patron.nativeTell=="Stitch" and not pcall(patron.click,"Recipes"))
-patron.panel:Hide()
-patron.panel.scripts.OnHide()
-assert(patron.window.strata=="DIALOG")
--- Lost link advertisement: View asks the crafter, without opening Wyft recipes.
-patron.open("browse")
-patron.opened,listing.links=nil,nil
+-- Even a saved native-only preference must request the book immediately.
+patron.db.display.viewer="native"
 patron.click("View")
-assert(not patron.catalog and packets[1][2]:match("^V|"))
-deliver()
-assert(patron.opened[1]==link and patron.window:IsShown())
--- A silent failure requests only the advertised profession, privately.
-patron.advance()
-patron.advance()
-assert(#packets==1 and packets[1][2]:match("^K|") and packets[1][3]=="WHISPER" and not patron.panel:IsShown())
+assert(not patron.opened and not patron.ride and #tailor.queue==0 and patron.window:IsShown())
+assert(#packets==1 and packets[1][2]:match("^K|") and packets[1][3]=="WHISPER")
 local bits=tailor.bookPacket("t")
 assert(not patron.readBook("b",bits) and not patron.readBook("t",bits.."0"))
 local bookID=packets[1][2]:match("^K|([^|]+)")
@@ -1026,22 +999,10 @@ patron.shift=false
 patron.click("Link to Crafter")
 assert(patron.to=="Stitch" and patron.inserted=="|Hitem:2996|h[Bolt]|h" and patron.draft==patron.inserted.." ")
 patron.viewer:Hide()
-patron.open("config")
-patron.click("View: Automatic")
-assert(patron.db.display.viewer=="native")
-patron.open("browse")
-patron.click("View")
-patron.advance()
-patron.advance()
-assert(#packets==0 and not patron.viewer:IsShown())
-patron.open("config")
-patron.click("View: Native only")
-assert(patron.db.display.viewer=="wyft")
-patron.open("browse")
-local before=patron.attempts
+listing.links=nil
 patron.click("View")
 deliver()
-assert(patron.attempts==before and patron.viewer:IsShown())
+assert(not patron.opened and patron.viewer:IsShown())
 patron.viewer:open({name="Enchanter"},"e",{[7418]=true})
 patron.shift=true
 patron.click("Enchant Bracer - Inferior Stamina")
@@ -1054,13 +1015,6 @@ patron.click("Whisper")
 patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..cancelledID.."|"..bits,"WHISPER","Stitch")
 deliver()
 assert(not patron.viewer:IsShown())
-patron.db.display.viewer=nil
-patron.click("View")
-local attempts=patron.attempts
-patron.click("Whisper")
-patron.advance()
-patron.advance()
-assert(#packets==0 and patron.attempts==attempts and not patron.viewer:IsShown())
 do
     local provider=client("Booktest","HUNTER")
     provider.loadRecipes()
@@ -1084,8 +1038,22 @@ engineer.click("Post Lockpicking")
 engineer.click("Crafting")
 assert(not pcall(engineer.click,"My recipes") and not pcall(engineer.click,"Post Crafting"))
 local engLink="trade:Player-1234-ABCD1234:4036:202"
+engineer.click("Choose professions")
 engineer.open("link |H"..engLink.."|h[Engineering]|h")
-engineer.click("Engineering - Link")
+engineer.click("Engineering - Open first")
+engineer.profID,engineer.ids,engineer.learned=202,{3918},false
+engineer.tradeLink=engLink
+engineer.event(nil,"TRADE_SKILL_SHOW")
+engineer.advance()
+engineer.click("Check again")
+assert(not pcall(engineer.click,"Continue") and not pcall(engineer.click,"Post Crafting"))
+engineer.learned=true
+engineer.event(nil,"TRADE_SKILL_LIST_UPDATE")
+engineer.advance()
+engineer.refresh()
+assert(engineer.message=="Saved Engineering: 1 recipe")
+engineer.click("Continue")
+engineer.click("Engineering - Saved: 1")
 engineer.input("Fee per craft (gold)","2.25")
 engineer.click("Post Crafting")
 deliver()

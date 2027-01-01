@@ -16,13 +16,10 @@ free services, and manage a first-come, first-served queue.
 | Rogue | Lockpicking | One lock; filter by minimum skill |
 | Any | Crafting | One craft; buyer supplies materials |
 
-**Crafting:** Open your profession once, then use **Browse → Crafting → List
-professions** to select and post it. Buyers can filter by profession and click
-a character to open their WoW trade link, then **Whisper** to arrange a craft.
-With the whisper open, Shift-click the item in WoW's profession window to link it.
-If the native link fails, Wyft can open a separate viewer of the crafter's
-last shared learned recipes. Both players should update, and crafters should
-open each profession once to refresh their list. **Link to Crafter** prepares
+**Crafting:** Use **Browse → Crafting → List professions**. Open each profession
+in WoW, wait for the saved recipe count, then select and post your professions.
+Buyers can filter by profession and click **View** to browse the crafter's
+last saved recipes directly in Wyft. **Link to Crafter** prepares
 a whisper for you to review and send.
 [How crafting works](Wyft/README.md#crafting).
 

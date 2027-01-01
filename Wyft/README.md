@@ -1,4 +1,4 @@
-# Wyft 0.19.1 alpha
+# Wyft 0.19.2 alpha
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -139,7 +139,7 @@ Open **Browse → Work Orders** or `/wyft orders`. Search the bundled Forever
 catalog by item, spell ID or reagent. Pick a profession, type, slot and
 material to narrow results. Missing icons use the game's item or enchant icon,
 then a representative slot or category image. **Find crafters** sets the profession and minimum
-skill in Crafting. Check their native link for actual recipe knowledge.
+skill in Crafting. Click **View** to check their last shared recipes.
 Data: LibForeverProfessions and AllTheThings, build 1.60.1.71619. See
 `WorkOrders/Credits.txt` for sources and attribution. No library install needed.
 
@@ -178,20 +178,17 @@ Listed tips are not proof of payment.
 
 ## Crafting
 
-**List a profession:** Open your own in-game profession window once so Wyft
-can save its trade link. Repeat for each profession. Go to **Browse → Crafting
-→ List professions** or `/wyft craft`. Select the professions marked **Link**
+**List a profession:** Go to **Browse → Crafting → List professions** or
+`/wyft craft`. Open your own profession in WoW and leave it open until Wyft
+confirms the saved recipe count. Repeat for each profession. Select the saved professions
 that you want to offer, choose a meeting point and fee, and click **Post
-Crafting**. Newly captured links start unchecked. Use **Manage listing** to
+Crafting**. Newly saved professions start unchecked. Use **Manage listing** to
 see your own active listing; Browse shows other characters.
 
 **Find a crafter:** In **Browse → Crafting**, click **All professions** and
 choose a profession. Click a character or **View** to open their profession.
-With multiple professions and no filter, choose one when prompted. Use
-**View** without modifier keys. Check the crafter's name in WoW's profession
-window, click **Whisper** on their listing, then Shift-click the crafted item
-in the profession window to insert its link. If the game doesn't open the
-linked profession, Wyft retries once, then privately requests the crafter's
+With multiple professions and no filter, choose one when prompted.
+Wyft directly requests the crafter's
 last saved learned recipes for that listing. Both players should update to
 0.19.0 or newer. Crafters: open each profession after updating and after
 learning recipes, and let it finish loading to refresh your saved list.
@@ -200,15 +197,12 @@ The separate movable viewer shows only matching recipes in Wyft's catalog.
 Search, cycle categories, scroll with the mouse wheel, and select a recipe
 to see materials for one craft and your bag counts. Shift-click a recipe
 to link the item or enchant in chat, or use **Link to Crafter** to prepare
-a whisper. Review it and press Enter to send. In **Options**, cycle
-**View: Automatic** to **Native only** or **Wyft only** to skip one path.
+a whisper. Review it and press Enter to send.
 Use the whisper to agree on the item, materials and
 fee. The crafter can add you to the queue with `/wyft add Name`.
 
-If your profession says **Open first**, open the profession and
-type `/wyft link`. If automatic capture fails, type `/wyft link ` with a space,
-insert your own profession chat link using the game's Link button, then press
-Enter. Wyft shares the link immediately if that profession is already listed.
+If your profession still says **Open first**, leave your profession open and
+type `/wyft link` to retry. A chat link alone cannot supply your recipes.
 
 ## First live test
 

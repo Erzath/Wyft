@@ -137,7 +137,7 @@ function W.start(spot, price, service, spec, meetingZone)
     if service == "craft" then
         W.captureLink()
         spec = W.publishedBooks()
-        if spec == "" then return W.notice("Select a profession with a trade link first.") end
+        if spec == "" then return W.notice("Open your profession, wait for Wyft to save recipes, then select it.") end
     end
     if service == "portal" and not W.canPortal(spec) then
         return W.notice("Choose a portal your Mage has learned.")
@@ -313,27 +313,14 @@ end
 
 function W.requestBook(row,code)
     if not W.liveCraft(row,code) then return end
-    if WyftDB.display.viewer=="native" then
-        return W.notice("Native link failed. Try View: Automatic in Options or whisper "..row.name..".")
-    end
     local id=token()
     if not send(row.name,"K",id,row.token,code) then return W.notice("Could not reach "..row.name..".") end
-    tradeRequest={id=id,row=row,code=code,expires=GetTime()+6,book=true}
+    tradeRequest={id=id,row=row,code=code,expires=GetTime()+6}
     W.notice("Requesting "..row.name.."'s learned recipes...")
-end
-
-function W.requestTradeLink(row,code)
-    local id = token()
-    if not liveOffer(row) or not send(row.name,"V",id,row.token,code) then
-        return W.notice("Could not reach the crafter. Ask them to whisper their profession link.")
-    end
-    tradeRequest = {id=id,row=row,code=code,expires=GetTime()+6}
-    W.notice("Requesting " .. row.name .. "'s " .. W.professions[code] .. " link...")
 end
 
 function W.cancelTradeLink()
     tradeRequest = nil
-    W.cancelView()
 end
 
 local classes = {WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true,
@@ -449,31 +436,16 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
             send(sender,"T",id,W.tradePackets(b)[1] or "-")
         end
         return
-    elseif kind == "T" or kind=="L" then
+    elseif kind=="L" then
         local req = tradeRequest
         if not req or req.id ~= id or key(req.row.name) ~= from or req.expires <= now or b then return end
         local row = liveOffer(req.row)
         if not row or not W.liveCraft(row,req.code) then return end
-        if req.book then
-            if kind~="L" then return end
-            tradeRequest=nil
-            local known=W.readBook(req.code,a)
-            if not known then return W.notice("Update Wyft and ask "..sender.." to reopen "..W.professions[req.code]..".") end
-            W.notice("Showing "..sender.."'s last shared recipes.")
-            return W.viewer:open(row,req.code,known)
-        end
-        if kind~="T" then return end
-        if a == "-" then
-            tradeRequest = nil
-            return W.requestBook(row,req.code)
-        end
-        local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
-        if W.tradeCode(a,owner) ~= req.code then return end
-        tradeRequest = nil
-        row.links = row.links or {}
-        row.links[req.code] = a
-        W.showProfession(row,req.code)
-        return
+        tradeRequest=nil
+        local known=W.readBook(req.code,a)
+        if not known then return W.notice("Update Wyft and ask "..sender.." to reopen "..W.professions[req.code]..".") end
+        W.notice("Showing "..sender.."'s last shared recipes.")
+        return W.viewer:open(row,req.code,known)
     end
     if kind == "R" or kind == "C" or kind == "H" then
         for i, q in ipairs(queue) do
@@ -524,10 +496,8 @@ end
 local function tick()
     local now = GetTime()
     if tradeRequest and tradeRequest.expires <= now then
-        local req=tradeRequest
         tradeRequest = nil
-        if req.book then W.notice("No recipes received. Ask the crafter to update Wyft and reopen their profession.")
-        else W.requestBook(req.row,req.code) end
+        W.notice("No recipes received. Ask the crafter to update Wyft and reopen their profession.")
     end
     if active and not prefix and now>=nextJoin then
         connectScope()

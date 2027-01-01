@@ -34,99 +34,11 @@ function W.tradeCode(payload, owner)
     return skillLines[tonumber(line)]
 end
 
-local viewing
-function W.cancelView()
-    viewing=nil
-end
-
-local function linkedTo(row,code)
-    local api=C_TradeSkillUI
-    if not api or not api.IsTradeSkillLinked then return false end
-    local linked,name=api.IsTradeSkillLinked()
-    if not linked then return false end
-    if name and name~="" and name:match("^[^-]*"):lower()~=row.name:match("^[^-]*"):lower() then return false end
-    local info=api.GetBaseProfessionInfo and api.GetBaseProfessionInfo()
-    return not info or not skillLines[info.professionID] or skillLines[info.professionID]==code
-end
-
-local function viewOpened(row,code)
-    local ok,linked=pcall(linkedTo,row,code)
-    if not ok or not linked then return false end
-    if ProfessionsFrame and not ProfessionsFrame:IsShown() and ShowProfessionsFrame then
-        pcall(ShowProfessionsFrame)
-    end
-    if not ProfessionsFrame or not ProfessionsFrame:IsShown() then return false end
-    W.followProfessionFrame()
-    return true
-end
-
-local function clickTrade(payload,link)
-    local chat=DEFAULT_CHAT_FRAME
-    local click=chat and (chat.OnHyperlinkClick or (ChatFrameMixin and ChatFrameMixin.OnHyperlinkClick))
-    if click and pcall(click,chat,payload,link,"LeftButton") then return end
-    if SetItemRef then pcall(SetItemRef,payload,link,"LeftButton",chat) end
-end
-
 function W.whisperCrafter(name)
     local tell=ChatFrameUtil and ChatFrameUtil.SendTell or ChatFrame_SendTell
     if not tell or not pcall(tell,name) then
         W.notice("Whisper with /w "..name.." followed by your message.")
     end
-end
-
-function W.openTrade(row,code)
-    local payload = row.links and row.links[code]
-    if not payload or W.tradeCode(payload) ~= code then return false end
-    if InCombatLockdown and InCombatLockdown() then
-        W.notice("Try View again after combat.")
-        return true
-    end
-    if IsModifiedClick and IsModifiedClick() then
-        W.notice("Click View without modifiers. Shift-click the item after the profession opens.")
-        return true
-    end
-    local link = "|cffffd000|H" .. payload .. "|h[" .. W.professions[code] .. "]|h|r"
-    -- Load the native event listeners before dispatching the chat click.
-    if not ProfessionsFrame and ProfessionsFrame_LoadUI then pcall(ProfessionsFrame_LoadUI) end
-    W.followProfessionFrame()
-    if payload:match("^trade:([^:]+)") == UnitGUID("player") then
-        clickTrade(payload,link)
-        return true
-    end
-    local request={}
-    viewing=request
-    local function attempt(retry)
-        if viewing~=request or not W.liveCraft(row,code) then return end
-        if viewOpened(row,code) then viewing=nil;return end
-        if (InCombatLockdown and InCombatLockdown()) or (IsModifiedClick and IsModifiedClick()) then
-            viewing=nil
-            return
-        end
-        -- Forever can select the player's own book when opening a closed
-        -- professions panel. On retry, route the link into an open panel.
-        if retry and ProfessionsFrame and not ProfessionsFrame:IsShown() and ShowProfessionsFrame then
-            pcall(ShowProfessionsFrame)
-            request.openedPanel=ProfessionsFrame:IsShown()
-        end
-        clickTrade(payload,link)
-        if viewOpened(row,code) then viewing=nil;return end
-        C_Timer.After(retry and 1 or 0.75,function()
-            if viewing~=request or not W.liveCraft(row,code) then return end
-            if viewOpened(row,code) then viewing=nil;return end
-            if not retry then return attempt(true) end
-            viewing=nil
-            -- Never leave the generic book we opened as the apparent result.
-            local api=C_TradeSkillUI
-            if request.openedPanel and HideUIPanel and ProfessionsFrame:IsShown() and not InCombatLockdown()
-                and api and api.IsTradeSkillLinked and not api.IsTradeSkillLinked()
-                and not (api.IsDataSourceChanging and api.IsDataSourceChanging()) then
-                HideUIPanel(ProfessionsFrame)
-            end
-            W.requestBook(row,code)
-        end)
-    end
-    attempt(false)
-    return true
 end
 
 local function ownBook(api)
@@ -213,12 +125,25 @@ local function snapshot(code)
         local info=api.GetRecipeInfo(id)
         if info and info.learned and info.recipeID==id then known[id]=true end
     end
-    if next(known) then WyftDB.books[code].known=known end
+    if next(known) then
+        local book=WyftDB.books[code]
+        local count=W.savedCount({link=book.link,known=known},code)
+        if count>0 then
+            book.known=known
+            return count
+        end
+    end
 end
 
 function W.captureRecipes()
     local code=W.captureLink()
-    if code then pcall(snapshot,code) end
+    if not code then return end
+    local ok,count=pcall(snapshot,code)
+    if ok and count then
+        W.dirty=true
+        W.professionSaved(code,count)
+        return code,count
+    end
 end
 
 -- One private packet. Match the sorted spell-ID catalog before decoding bits.
@@ -236,6 +161,19 @@ local function index(code)
         indexes[code]={ids=ids,header=tostring(check)..":"}
     end
     return indexes[code]
+end
+
+function W.savedCount(book,code)
+    if not W.hasBook(book,code) or not book.known then return 0 end
+    -- Snapshots are replaced as a whole. Reuse the count across board refreshes.
+    local data=index(code)
+    if data.known==book.known then return data.count end
+    local count=0
+    for _,id in ipairs(data.ids) do
+        if book.known[id] then count=count+1 end
+    end
+    data.known,data.count=book.known,count
+    return count
 end
 
 function W.bookPacket(code)
@@ -301,7 +239,7 @@ function W.publishedBooks()
     local spec = ""
     for code in W.professionOrder:gmatch(".") do
         local book = WyftDB.books[code]
-        if W.hasBook(book,code) and book.listed then spec = spec .. code end
+        if book and book.listed and W.savedCount(book,code)>0 then spec = spec .. code end
     end
     return spec
 end

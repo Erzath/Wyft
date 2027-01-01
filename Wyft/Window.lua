@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.19.1-alpha"
+W.version=(metadata and metadata("Wyft","Version")) or "0.19.2-alpha"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -267,12 +267,7 @@ local function makeSettings()
         f:refresh()
     end)
     local test = button(f,566,alertY,80,"Test",function() W.customerAlert(false,true) end)
-    button(f, 23, 563, 158, "Listing appearance", function() design:open() end)
-    local mode=button(f,186,563,172,"",function()
-        W.cancelTradeLink()
-        options.viewer=({auto="native",native="wyft"})[options.viewer or "auto"]
-        f:refresh()
-    end)
+    button(f, 23, 563, 210, "Listing appearance", function() design:open() end)
     button(f, 363, 563, 145, "Center window", function()
         options.x, options.y = nil, nil
         placeWindow()
@@ -281,7 +276,6 @@ local function makeSettings()
         if launcher then launcher("reset"); reset() end
     end)
     function f:refresh()
-        style.caption(mode,"View: "..(({native="Native only",wyft="Wyft only"})[options.viewer] or "Automatic"))
         for id,b in pairs(themes) do b:SetEnabled(id ~= (options.theme or "town")) end
         style.caption(family, style.fontName(options.font))
         local delta = options.fontDelta or 0
@@ -623,33 +617,12 @@ local function makePicker()
     return f
 end
 
--- Keep the native panel above our normally DIALOG-level board.
-local watchedProfession
-function W.followProfessionFrame()
-    local frame=ProfessionsFrame
-    if not frame then return end
-    if watchedProfession~=frame then
-        watchedProfession=frame
-        frame:HookScript("OnHide",function()
-            if watchedProfession==frame then win:SetFrameStrata("DIALOG") end
-        end)
-    end
-    if frame:IsShown() then win:SetFrameStrata("LOW") end
-end
-
 function W.showProfession(item,code)
     W.cancelTradeLink()
-    local current = false
-    for _,offer in pairs(W.offers) do
-        if offer == item and item.expires > GetTime() then current=true; break end
-    end
-    if not current then return W.notice("This crafter's listing changed. Choose again.") end
+    if not W.liveCraft(item,code) then return W.notice("This crafter's listing changed. Choose again.") end
     GameTooltip:Hide()
     W.viewer:Hide()
-    if options.viewer=="wyft" then return W.requestBook(item,code) end
-    if not W.openTrade(item,code) then
-        W.requestTradeLink(item,code)
-    end
+    W.requestBook(item,code)
 end
 
 local function makeServiceMenu()
@@ -758,26 +731,68 @@ local function makeCraftSetup()
     local instructions = label(f,14,55,614)
     local help = label(f,14,249,614,"GameFontHighlightSmall")
     local legend = label(f,14,274,614,"GameFontHighlightSmall")
+    local prompt=CreateFrame("Frame",nil,f)
+    prompt:SetSize(570,150)
+    prompt:SetPoint("CENTER")
+    prompt:SetFrameLevel(f:GetFrameLevel()+10)
+    prompt:EnableMouse(true)
+    fill(prompt,0.045,0.065,0.08)
+    local heading=label(prompt,18,15,535,"GameFontNormalLarge")
+    local step=label(prompt,18,49,535)
+    local nextStep=label(prompt,18,76,535)
+    local dismiss=button(prompt,368,111,184,"Choose professions",function() prompt:Hide() end)
+    prompt:Hide()
+    local target,lastSave
+    local retry=button(prompt,18,111,155,"Check again",function()
+        local code=W.captureRecipes()
+        if not code or (target and target~=code) then
+            step:SetText("No matching recipes yet. Open your own profession and let it load.")
+            nextStep:SetText("Keep it open, then click Check again.")
+        end
+    end)
+    function f:prompt(code)
+        target,lastSave=code,nil
+        heading:SetText("Open "..(W.professions[code] or "your profession").." in WoW")
+        step:SetText("Leave it open until Wyft confirms your learned recipes are saved.")
+        nextStep:SetText("Repeat for each profession, then select the ones you want to list.")
+        style.caption(dismiss,"Choose professions")
+        retry:Show()
+        prompt:Show()
+    end
+    function W.professionSaved(code,count)
+        if not win:IsShown() or not f:IsShown() or (target and code~=target) then return end
+        local text="Saved "..W.professions[code]..": "..count..(count==1 and " recipe" or " recipes")
+        if lastSave==text then return end
+        target,lastSave=nil,text
+        heading:SetText(text)
+        step:SetText("You can close the profession window or open another profession.")
+        nextStep:SetText("Select your saved professions, set your fee, then click Post Crafting.")
+        style.caption(dismiss,"Continue")
+        retry:Hide()
+        prompt:Show()
+        W.notice(text)
+    end
     local choices = {}
     for i=1,#W.professionOrder do
         local code = W.professionOrder:sub(i,i)
         choices[code] = button(f,14+((i-1)%3)*206,94+math.floor((i-1)/3)*47,200,"",function()
             local book = WyftDB.books[code]
-            if not W.hasBook(book,code) or W.activeOffers.craft or W.ride then return end
+            if W.activeOffers.craft or W.ride then return end
+            if W.savedCount(book,code)==0 then return f:prompt(code) end
             book.listed = not book.listed
             reset()
         end)
     end
     function f:update()
         ink(title,"Select professions to list")
-        ink(instructions,"Open your profession window once to make its trade link available here.")
+        ink(instructions,"Open each profession in WoW and wait for Wyft to confirm your recipe count.")
         ink(help,"Select one or more professions, set your fee above, then click Post Crafting.",true)
-        ink(legend,"Missing link? Type /wyft link then insert your own profession link and press Enter.",true)
+        ink(legend,"Missing recipes? Reopen the profession after learning new recipes or type /wyft link while open.",true)
         for code,b in pairs(choices) do
             local book = WyftDB.books[code]
-            local available = W.hasBook(book,code)
-            b:SetEnabled(not not available)
-            local state = available and "Link" or "Open first"
+            local count=W.savedCount(book,code)
+            local available=count>0
+            local state = available and ("Saved: "..count) or "Open first"
             style.caption(b,(available and book.listed and "[x] " or "") .. W.professions[code] .. " - " .. state)
         end
     end
@@ -1057,7 +1072,7 @@ local function refreshOffer(d, ride)
         detail:SetText("Any class can list crafting professions. Class services are shown when available.")
     elseif crafting and published == "" then
         summary:SetText("Select a profession below to enable Post Crafting.")
-        detail:SetText("Open your own profession to capture its link, or use /wyft link.")
+        detail:SetText("Open your own profession and wait for the saved recipe count.")
     elseif needsCity then
         summary:SetText("Choose a portal destination. Unlearned spells are grayed out.")
         detail:SetText("Meeting point is where you cast the portal. Destination is where it takes the customer.")
@@ -1230,7 +1245,6 @@ local function chooseOffer(id)
     locationMenu:Hide()
     showQueue = false
     serviceMenu:Hide()
-    if id == "craft" then W.captureLink() end
     offering = id
     spec:ClearFocus()
     spec.hint:SetText(W.services[id].hint or "")
@@ -1239,6 +1253,10 @@ local function chooseOffer(id)
     spec:SetText(d and d.spec or presets[id] or "")
     price:SetText(WyftDB.prices[id] or "1")
     reset()
+    if id=="craft" and not d then
+        craftSetup:prompt()
+        W.captureRecipes()
+    end
 end
 
 local function minimapButton()
@@ -1545,9 +1563,10 @@ function W.init()
         elseif cmd == "config" or cmd == "options" then show("Settings")
         elseif cmd == "orders" then show("Orders")
         elseif cmd == "link" then
-            local code = W.captureLink(arg ~= "" and arg or nil)
-            if code then W.notice("Saved your " .. W.professions[code] .. " trade link.")
-            else W.notice("Open your own profession and type /wyft link followed by its chat link.") end
+            if arg~="" then W.captureLink(arg) end
+            local code,count=W.captureRecipes()
+            if not code then W.notice("Open your own profession, let it load, then type /wyft link.")
+            elseif not win:IsShown() or not craftSetup:IsShown() then W.notice("Saved "..W.professions[code]..": "..count.." recipes.") end
             W.refresh()
         elseif cmd == "craft" then
             show("Drive")
