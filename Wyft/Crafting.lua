@@ -122,7 +122,7 @@ function W.openTrade(row,code)
                 and not (api.IsDataSourceChanging and api.IsDataSourceChanging()) then
                 HideUIPanel(ProfessionsFrame)
             end
-            W.notice("Could not verify "..row.name.."'s "..W.professions[code]..". Ask them to whisper their profession link.")
+            W.requestBook(row,code)
         end)
     end
     attempt(false)
@@ -180,6 +180,7 @@ function W.captureLink(link)
     if not code then return end
     local book = WyftDB.books[code] or {listed=false}
     if book.link ~= payload then
+        book.known=nil
         book.link = payload
         WyftDB.books[code] = book
         W.dirty = true
@@ -192,6 +193,81 @@ end
 
 function W.hasBook(book,code)
     return book and book.link and W.tradeCode(book.link,UnitGUID("player")) == code
+end
+
+-- Never snapshot another player's, guild or NPC recipes. Filters on the
+-- native panel must not determine which learned recipes are shared.
+local function snapshot(code)
+    local api=C_TradeSkillUI
+    if not ownBook(api) or not api.IsTradeSkillLinked or not api.GetRecipeInfo
+        or (api.IsDataSourceChanging and api.IsDataSourceChanging()) then return end
+    local base=api.GetBaseProfessionInfo and api.GetBaseProfessionInfo()
+    if base and skillLines[base.professionID]~=code then return end
+    local ids=api.GetAllRecipeIDs and api.GetAllRecipeIDs()
+    if not ids or not next(ids) then
+        ids={}
+        for _,r in ipairs(W.findRecipes("",{prof=code})) do ids[#ids+1]=r.id end
+    end
+    local known={}
+    for _,id in ipairs(ids) do
+        local info=api.GetRecipeInfo(id)
+        if info and info.learned and info.recipeID==id then known[id]=true end
+    end
+    if next(known) then WyftDB.books[code].known=known end
+end
+
+function W.captureRecipes()
+    local code=W.captureLink()
+    if code then pcall(snapshot,code) end
+end
+
+-- One private packet. Match the sorted spell-ID catalog before decoding bits.
+local indexes={}
+local function index(code)
+    if not indexes[code] then
+        W.loadRecipes()
+        local ids={}
+        for id,r in pairs(W.recipes) do
+            if r.prof==code then ids[#ids+1]=id end
+        end
+        table.sort(ids)
+        local check=0
+        for _,id in ipairs(ids) do check=(check*31+id)%2147483647 end
+        indexes[code]={ids=ids,header=tostring(check)..":"}
+    end
+    return indexes[code]
+end
+
+function W.bookPacket(code)
+    local book=WyftDB.books[code]
+    if not W.hasBook(book,code) or not book.known then return "-" end
+    local data=index(code)
+    local parts={data.header}
+    for i=1,#data.ids,4 do
+        local value=0
+        for j=0,3 do
+            if book.known[data.ids[i+j]] then value=value+2^j end
+        end
+        parts[#parts+1]=string.format("%x",value)
+    end
+    return table.concat(parts)
+end
+
+function W.readBook(code,packet)
+    if not packet or packet=="-" then return end
+    local data=index(code)
+    local bits=packet:sub(#data.header+1)
+    if packet:sub(1,#data.header)~=data.header or #bits~=math.ceil(#data.ids/4) or not bits:match("^%x+$") then return end
+    local known={}
+    for i=1,#bits do
+        local value=tonumber(bits:sub(i,i),16)
+        for j=0,3 do
+            local id=data.ids[4*(i-1)+j+1]
+            if id and value%2==1 then known[id]=true end
+            value=math.floor(value/2)
+        end
+    end
+    if next(known) then return known end
 end
 
 function W.tradePackets(spec)

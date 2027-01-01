@@ -20,6 +20,10 @@ free services, and manage a first-come, first-served queue.
 professions** to select and post it. Buyers can filter by profession and click
 a character to open their WoW trade link, then **Whisper** to arrange a craft.
 With the whisper open, Shift-click the item in WoW's profession window to link it.
+If the native link fails, Wyft can open a separate viewer of the crafter's
+last shared learned recipes. Both players should update, and crafters should
+open each profession once to refresh their list. **Link to Crafter** prepares
+a whisper for you to review and send.
 [How crafting works](Wyft/README.md#crafting).
 
 **[Work Orders](Wyft/README.md#work-orders):** Use `/wyft orders` to search

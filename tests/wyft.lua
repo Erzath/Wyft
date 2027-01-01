@@ -98,11 +98,13 @@ local function client(name, class, saved, fonts, profile, faction, rules)
             w.attempts=(w.attempts or 0)+1
         end,
         C_TradeSkillUI={
+            GetAllRecipeIDs=function() return w.ids end,
             CanTradeSkillListLink=function() return not w.notReady end,
             GetTradeSkillListLink=function() return w.tradeLink end,
             IsTradeSkillLinked=function() return w.linked,w.linkedName end,
             GetRecipeInfo=function(id)
                 if w.recipeError then error("book unavailable") end
+                if w.skills then return {recipeID=id,learned=w.skills[id]} end
                 return {recipeID=id,learned=w.learned}
             end,
             GetBaseProfessionInfo=function() return {professionID=w.profID or 171} end,
@@ -156,7 +158,14 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         for _,fn in ipairs(timers) do fn() end
     end
     function w.nativeUI()
-        env.ChatFrameUtil={SendTell=function(target) w.nativeTell=target end}
+        env.ChatFrameUtil={
+            SendTell=function(target) w.nativeTell=target end,
+            SendTellWithMessage=function(target,text) w.to,w.draft=target,text end,
+            InsertLink=function(link) w.inserted=link;return true end,
+        }
+        env.IsShiftKeyDown=function() return w.shift end
+        env.C_Item.GetItemInfo=function(id) if id==2996 then return "Bolt","|Hitem:2996|h[Bolt]|h" end end
+        env.C_Spell.GetSpellLink=function(id) return "|Hspell:"..id.."|h[Enchant]|h" end
         env.ProfessionsFrame_LoadUI=function()
             w.panel=frame()
             w.panel:Hide()
@@ -917,6 +926,8 @@ local patron = client("Client","HUNTER")
 patron.guid="Player-1234-FEED9876"
 patron.nativeUI()
 tailor.profID=197
+tailor.ids={2963,2387}
+tailor.skills={[2963]=true,[2387]=false}
 local link = "trade:Player-1234-ABCD1234:12180:197"
 tailor.tradeLink = "|cffffd000|H"..link.."|h[Tailoring]|h|r"
 tailor.linked = true
@@ -926,7 +937,7 @@ assert(not next(tailor.db.books))
 tailor.linked = false
 tailor.event(nil,"TRADE_SKILL_LIST_UPDATE")
 tailor.advance()
-assert(not tailor.db.books.t.known)
+assert(tailor.db.books.t.known[2963] and not tailor.db.books.t.known[2387])
 assert(tailor.db.books.t.link==link and tailor.publishedBooks()=="")
 tailor.click("Crafting")
 tailor.click("List professions")
@@ -984,19 +995,75 @@ patron.click("View")
 assert(not patron.catalog and packets[1][2]:match("^V|"))
 deliver()
 assert(patron.opened[1]==link and patron.window:IsShown())
--- A silent failure must never swap the board to Work Orders or request a snapshot.
+-- A silent failure requests only the advertised profession, privately.
 patron.advance()
 patron.advance()
-assert(#packets==0 and not patron.recipes and not patron.panel:IsShown() and patron.message:find("whisper their profession link"))
+assert(#packets==1 and packets[1][2]:match("^K|") and packets[1][3]=="WHISPER" and not patron.panel:IsShown())
+local bits=tailor.bookPacket("t")
+assert(not patron.readBook("b",bits) and not patron.readBook("t",bits.."0"))
+local bookID=packets[1][2]:match("^K|([^|]+)")
+patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..bookID.."|"..bits,"WHISPER","Other")
+assert(not patron.viewer:IsShown())
+deliver()
+assert(patron.viewer:IsShown() and not pcall(patron.click,"Linen Cloak"))
 assert(patron.visibleListings()[1].item==listing)
-tailor.event(nil,"CHAT_MSG_ADDON",tailor.prefix,"K|1-1|"..listing.token.."|t","WHISPER","Client")
-assert(#packets==0 and not tailor.recipes)
+patron.input("Search learned recipes","zzz")
+assert(not pcall(patron.click,"Link to Crafter"))
+patron.input("Search learned recipes","linen")
+patron.shift=true
+patron.click("Bolt of Linen Cloth")
+patron.shift=false
+patron.click("Link to Crafter")
+assert(patron.to=="Stitch" and patron.inserted=="|Hitem:2996|h[Bolt]|h" and patron.draft==patron.inserted.." ")
+patron.viewer:Hide()
+patron.open("config")
+patron.click("View: Automatic")
+assert(patron.db.display.viewer=="native")
+patron.open("browse")
+patron.click("View")
+patron.advance()
+patron.advance()
+assert(#packets==0 and not patron.viewer:IsShown())
+patron.open("config")
+patron.click("View: Native only")
+assert(patron.db.display.viewer=="wyft")
+patron.open("browse")
+local before=patron.attempts
+patron.click("View")
+deliver()
+assert(patron.attempts==before and patron.viewer:IsShown())
+patron.viewer:open({name="Enchanter"},"e",{[7418]=true})
+patron.shift=true
+patron.click("Enchant Bracer - Inferior Stamina")
+assert(patron.inserted=="|Hspell:7418|h[Enchant]|h")
+patron.shift=false
+patron.viewer:Hide()
+patron.click("View")
+local cancelledID=packets[1][2]:match("^K|([^|]+)")
+patron.click("Whisper")
+patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..cancelledID.."|"..bits,"WHISPER","Stitch")
+deliver()
+assert(not patron.viewer:IsShown())
+patron.db.display.viewer=nil
 patron.click("View")
 local attempts=patron.attempts
 patron.click("Whisper")
 patron.advance()
 patron.advance()
-assert(#packets==0 and patron.attempts==attempts and not patron.recipes)
+assert(#packets==0 and patron.attempts==attempts and not patron.viewer:IsShown())
+do
+    local provider=client("Booktest","HUNTER")
+    provider.loadRecipes()
+    for line,code in pairs({[171]="a",[164]="b",[185]="c",[333]="e",[129]="f",[202]="g",[165]="l",[186]="m",[197]="t"}) do
+        local book={link="trade:Player-1234-ABCD1234:1:"..line,known={}}
+        provider.db.books[code]=book
+        for id,r in pairs(provider.recipes) do if r.prof==code then book.known[id]=true end end
+        local packet=provider.bookPacket(code)
+        assert(#packet+27<=250)
+        local decoded=patron.readBook(code,packet)
+        for id in pairs(book.known) do assert(decoded[id]) end
+    end
+end
 -- A Rogue can post, refresh and withdraw services independently.
 local engineer = client("Grimble Cogshank Longname","ROGUE")
 local customer = client("Tester","DRUID")

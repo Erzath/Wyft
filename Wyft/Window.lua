@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.18.5"
+W.version=(metadata and metadata("Wyft","Version")) or "0.19.0-alpha"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -91,6 +91,7 @@ end
 
 local function placeWindow()
     win:SetScale(math.min(maxScale(), math.max(50, options.scale or 100))/100)
+    if W.viewer then W.viewer:SetScale(win:GetScale()) end
     win:ClearAllPoints()
     win:SetPoint("CENTER", UIParent, "CENTER", options.x or 0, options.y or 0)
 end
@@ -156,6 +157,7 @@ end
 
 local function applyOptions()
     style.apply(options)
+    W.viewer:paint()
     board:SetShown(not style.flat and options.theme ~= "classic")
     classic:SetShown(options.theme == "classic")
     nativeClose:SetShown(not style.flat)
@@ -265,7 +267,12 @@ local function makeSettings()
         f:refresh()
     end)
     local test = button(f,566,alertY,80,"Test",function() W.customerAlert(false,true) end)
-    button(f, 23, 563, 210, "Listing appearance", function() design:open() end)
+    button(f, 23, 563, 158, "Listing appearance", function() design:open() end)
+    local mode=button(f,186,563,172,"",function()
+        W.cancelTradeLink()
+        options.viewer=({auto="native",native="wyft"})[options.viewer or "auto"]
+        f:refresh()
+    end)
     button(f, 363, 563, 145, "Center window", function()
         options.x, options.y = nil, nil
         placeWindow()
@@ -274,6 +281,7 @@ local function makeSettings()
         if launcher then launcher("reset"); reset() end
     end)
     function f:refresh()
+        style.caption(mode,"View: "..(({native="Native only",wyft="Wyft only"})[options.viewer] or "Automatic"))
         for id,b in pairs(themes) do b:SetEnabled(id ~= (options.theme or "town")) end
         style.caption(family, style.fontName(options.font))
         local delta = options.fontDelta or 0
@@ -637,6 +645,8 @@ function W.showProfession(item,code)
     end
     if not current then return W.notice("This crafter's listing changed. Choose again.") end
     GameTooltip:Hide()
+    W.viewer:Hide()
+    if options.viewer=="wyft" then return W.requestBook(item,code) end
     if not W.openTrade(item,code) then
         W.requestTradeLink(item,code)
     end
@@ -1476,6 +1486,7 @@ local function makeControls()
 end
 
 local function makePanels()
+    W.viewer=W.makeViewer(win,label,button,input,ink,fill)
     settings = makeSettings()
     orders = W.makeOrders(win,label,button,input,ink,fill,function(r)
         profession,providerMode = r.prof,nil

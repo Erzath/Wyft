@@ -167,6 +167,12 @@ function style.sidebar(frame,width,count)
     end
 end
 
+function style.viewerBackground(texture,theme)
+    if flat then texture:SetColorTexture(rgb(style.surfaceColor))
+    elseif theme=="classic" then texture:SetColorTexture(0.09,0.07,0.05)
+    else texture:SetColorTexture(0.86,0.72,0.49) end
+end
+
 function style.line(t)
     lines[#lines+1] = t
 end
