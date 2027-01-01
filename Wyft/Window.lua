@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.19.2-alpha"
+W.version=(metadata and metadata("Wyft","Version")) or "0.19.2"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}

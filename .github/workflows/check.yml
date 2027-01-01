@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^## Version: //p' build/Wyft/Wyft.toc)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta))?$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "main requires a stable X.Y.Z version"; exit 1; }
           tag="v$version"
           if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- Wyft/Wyft.toc || git show-ref --verify --quiet "refs/tags/$tag"; then
             echo "No new addon version to publish."
@@ -58,10 +58,8 @@ jobs:
           git log --reverse --format='- %s' "$previous..$GITHUB_SHA" -- Wyft/ > notes.md
           test -s notes.md
           (cd build && zip -qr "../Wyft-$version.zip" Wyft)
-          flags=()
-          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$tag" "Wyft-$version.zip" --target "$GITHUB_SHA" \
-            --title "Wyft $version" --notes-file notes.md "${flags[@]}"
+            --title "Wyft $version" --notes-file notes.md
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   curseforge:

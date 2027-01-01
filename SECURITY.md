@@ -17,8 +17,8 @@ bugs or feature requests, use [Issues](https://github.com/Erzath/Wyft/issues).
 
 ## Supported versions
 
-During alpha, fixes target `main` and the next release. Please use the
-[newest published alpha](https://github.com/Erzath/Wyft/releases) and include
+Fixes target `main` and the next release. Please use the
+[latest stable release](https://github.com/Erzath/Wyft/releases/latest) and include
 the affected version even if you cannot test the newest build.
 
 ## Data and trust boundaries

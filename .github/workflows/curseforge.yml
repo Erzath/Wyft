@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published GitHub release tag (e.g. v0.2.1-alpha)
+        description: Published stable GitHub release tag (e.g. v0.19.2)
         required: true
         type: string
       preview:
@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta))?$ ]] || exit 1
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,body > release.json
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "Wyft-${TAG#v}.zip"
       - name: Validate archive and prepare metadata
@@ -44,9 +44,9 @@ jobs:
           import json, os, re, zipfile
           from pathlib import Path
           version = os.environ["TAG"][1:]
-          kind = version.partition("-")[2] or "release"
+          kind = "release"
           release = json.loads(Path("release.json").read_text())
-          if release["isDraft"] or release["isPrerelease"] != (kind != "release"):
+          if release["isDraft"] or release["isPrerelease"]:
               raise SystemExit("Tag and published release status do not match")
           with zipfile.ZipFile(f"Wyft-{version}.zip") as archive:
               if archive.testzip() or not {"Wyft/LICENSE", "Wyft/SECURITY.md"} <= set(archive.namelist()):
