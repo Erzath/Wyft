@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Wyft
 ## Notes: Post crafting orders or find crafters, summons, Mage food, water and portals, and Rogue lockpicking. Type /wyft.
-## Version: 0.19.0-alpha
+## Version: 0.19.0
 ## OptionalDeps: LibSharedMedia-3.0, NaowhUI_Media, NaowhForever
 ## X-Curse-Project-ID: 1917804
 ## X-License: GPL-3.0-only

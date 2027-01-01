@@ -1,4 +1,4 @@
-# Wyft 0.19.0 alpha
+# Wyft 0.19.0
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
