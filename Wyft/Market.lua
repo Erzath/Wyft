@@ -5,6 +5,7 @@ W.services = {
     portal = {name="Portal", class="MAGE", category="travel", group=true},
 }
 W.categories = {"summon","portal"}
+W.anywhere="Anywhere"
 W.sections={{"all","All","INV_Scroll_03"},{"summon","Summons","Spell_Shadow_Twilight"},
     {"travel","Portals","Spell_Arcane_PortalStormWind"}}
 
@@ -130,7 +131,7 @@ function W.search(query, limit, fastest, category, minSkill, profession, destina
     local term = query:lower()
     for _, row in pairs(W.offers) do
         if (not category or category == row.service or category == W.services[row.service].category)
-           and (not zone or row.zone == zone) and (not spot or row.spot == spot)
+           and (row.zone==W.anywhere or ((not zone or row.zone==zone) and (not spot or row.spot==spot)))
            and (category ~= "craft" or not profession or row.spec:find(profession,1,true))
            and (category ~= "craft" or W.qualifiedProfession(row,profession,minSkill))
            and (category ~= "portal" or not destination or row.spec:lower() == destination:lower()

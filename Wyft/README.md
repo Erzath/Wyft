@@ -1,4 +1,4 @@
-# Wyft 0.21.0
+# Wyft 0.21.1
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -103,7 +103,7 @@ may wait up to a minute for that update. Version labels never affect booking.
 
 You can book a **summon** while advertising your own services if your customer
 queue is empty and you have no current booking. Your listings stay active while
-you wait. Changing zones still closes them. To book other services, close your
+you wait. Changing zones closes fixed-location listings. To book other services, close your
 listings on Offer (`/wyft stop` closes all). If **Book** is grey, hover over
 the listing for the reason.
 
@@ -111,6 +111,9 @@ Use `/wyft offer` and click the service you want to provide, even if your
 class has only one choice. Browse filters never select your offer. The meeting
 point defaults to your current zone. Click **Location...** and pick a continent,
 zone and dungeon, raid or landmark. **Current zone** skips the first two steps.
+Choose **Anywhere** if you can travel. The listing stays up across zone changes
+and matches any meeting zone or landmark, including **My zone**. Portal destinations
+are still filtered separately. Whisper to agree where to meet.
 Choose **Zone only** for no landmark or **Other** to type one. On Browse, click
 **Any location** or the **Location** header. **My zone** follows zone changes;
 choose a continent and zone for a fixed destination. **Clear location** removes
@@ -244,7 +247,7 @@ type `/wyft link` to retry. A chat link alone cannot supply your recipes.
 - `/wyft minimap reset` shows the icon at its starting position. Use
   `/wyft minimap hide` or `/wyft minimap show` to change visibility.
 - `/wyft offer` or `/wyft drive` opens the provider queue. `/wyft stop` withdraws
-  all listings without dropping current customers. Changing zones also withdraws them.
+  all listings without dropping current customers. Changing zones withdraws fixed locations only.
 - `/wyft add Name` adds someone manually for the service selected on **Offer**.
   They don't need Wyft. Manual entries stay until you remove them
   or reload. Use `/invite Name` if the client blocks the invite button.

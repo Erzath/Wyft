@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.21.0"
+W.version=(metadata and metadata("Wyft","Version")) or "0.21.1"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -469,6 +469,10 @@ local function makeLocationMenu()
     local function chooseEntry(self)
         local value = self.value
         if stage == 1 then
+            if value==W.anywhere then
+                zone=W.anywhere
+                return selectPlace("")
+            end
             if value == "Clear location" then
                 localZone,browseZone,browseSpot = nil,nil,nil
                 close()
@@ -512,6 +516,9 @@ local function makeLocationMenu()
             values = {"Eastern Kingdoms","Kalimdor","Current zone"}
             if panel == "Ride" then
                 values[4],values[5] = "My zone","Clear location"
+            else
+                heading:SetText("Choose a meeting point or Anywhere if you can travel")
+                values[4]=W.anywhere
             end
         elseif step == 2 then
             zone = nil
@@ -1142,6 +1149,7 @@ local function refreshOffer(d, ride)
     meeting:SetShown(info ~= nil)
     meeting.title:SetShown(info ~= nil)
     meeting:SetEnabled(editable)
+    style.caption(meeting,meetingZone==W.anywhere and W.anywhere or "Location...")
     if not editable then locationMenu:Hide(); serviceMenu:Hide() end
     for _,box in ipairs({spec, price}) do
         local visible = info ~= nil and (box ~= spec or info.hint ~= nil)
@@ -1151,7 +1159,8 @@ local function refreshOffer(d, ride)
     end
     if d then
         summary:SetText(color(accent, "Listed: " .. W.location(d) .. "   /   " .. W.money(d.fare)))
-        detail:SetText(ride and "Summon booked. You can manage existing listings. Changing zones closes them."
+        detail:SetText(d.zone==W.anywhere and "Anywhere stays listed across zones. Whisper to agree on a meeting point."
+            or ride and "Summon booked. Changing zones closes fixed-location listings."
             or "Select another service to list it too. Close listing removes only this service.")
     elseif not editable then
         summary:SetText("You have an active booking.")
@@ -1174,7 +1183,8 @@ local function refreshOffer(d, ride)
             summary:SetText(color(accent, "Selected: " .. info.name) .. "   /   " .. draft.zone ..
                 (landmark == "" and "" or " - " .. landmark))
         end
-        detail:SetText(crafting and "One fee per craft across all listed professions. Customers supply materials."
+        detail:SetText(meetingZone==W.anywhere and "Anywhere stays listed across zones and appears in every location filter."
+            or crafting and "One fee per craft across all listed professions. Customers supply materials."
             or offering == "lock" and "Enter your lockpicking skill and the price for opening one lock."
             or "Check the service and total price before posting. Enter 0 for a free service.")
     end
@@ -1346,7 +1356,7 @@ local function chooseOffer(id)
     local d = W.activeOffers[id]
     local saved=WyftDB.lastOffers[id]
     if d then meetingZone,landmark = d.zone,d.spot
-    elseif saved and saved.origin==GetRealZoneText() then meetingZone,landmark=saved.zone,saved.spot
+    elseif saved and (saved.zone==W.anywhere or saved.origin==GetRealZoneText()) then meetingZone,landmark=saved.zone,saved.spot
     else meetingZone,landmark=nil,"" end
     spec:SetText(d and d.spec or (id~="craft" and saved and saved.spec) or W.services[id].preset or "")
     price:SetText(WyftDB.prices[id] or "1")

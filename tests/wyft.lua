@@ -265,6 +265,24 @@ do
     crafts.click("Book")
     deliver()
     assert(not crafts.ride and not next(core.queue))
+    trades.open("offer")
+    trades.click("Portal")
+    trades.click("Choose city")
+    trades.click("Stormwind")
+    trades.click("Location...")
+    trades.click("Anywhere")
+    trades.click("Post Portal")
+    deliver()
+    local traveling=full.search("",1000,false,"portal",nil,nil,"Stormwind","Blackrock Mountain","Molten Core")[1]
+    assert(traveling.zone=="Anywhere" and traveling.spot=="")
+    assert(#full.search("",1000,false,"portal",nil,nil,"Ironforge","Tanaris")==0)
+    trades.zone="Ironforge"
+    trades.tick()
+    deliver()
+    assert(trades.activeOffers.portal and not trades.activeOffers.food and #full.search("",1000,false,"food")==0)
+    full.book(traveling)
+    deliver()
+    assert(trades.queue[1].row.zone=="Anywhere")
     for _,name in ipairs({"Core","Trade","Craft","Both"}) do clients[name]=nil end
 end
 

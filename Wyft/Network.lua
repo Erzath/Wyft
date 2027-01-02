@@ -138,6 +138,7 @@ function W.start(spot, price, service, spec, meetingZone)
     if listings[service] then return W.notice("This service is already listed.") end
     local origin, fare = GetRealZoneText(), W.price(price)
     local zone = meetingZone or origin
+    if zone==W.anywhere then spot="" end
     if not valid(origin, 80) or origin == "" or not valid(zone, 80) or zone == "" then
         return W.notice("Zone unavailable.")
     end
@@ -515,7 +516,7 @@ local function tick()
         local zone = GetRealZoneText()
         local failed = false
         for service,d in pairs(listings) do
-            if zone and zone ~= "" and zone ~= d.origin then W.stop(service)
+            if d.zone~=W.anywhere and zone and zone ~= "" and zone ~= d.origin then W.stop(service)
             else
                 if now >= (d.nextAd or 0) then advertise(d) end
                 failed = failed or d.failed
