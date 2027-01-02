@@ -4,7 +4,8 @@ local function supplies(id,name)
         describe=function(row) return name.." x"..row.spec..(id=="combo" and " each" or "") end}
 end
 
-if not WyftModules or not WyftModules.register(1,"trades",{
+local registry=_G.WyftModules
+if not registry or not registry.register(1,"trades",{
     order=10,
     sections={{"supplies","Food & Water","INV_Misc_Food_01"},{"lock","Lockpicking","Spell_Nature_MoonKey"}},
     services={

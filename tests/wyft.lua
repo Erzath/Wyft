@@ -68,19 +68,20 @@ function widget:StopMovingOrSizing() self.dragging = false end
 local function client(name, class, saved, fonts, profile, faction, rules)
     rules=rules or {}
     local w, objects = {sounds={},timers={}}, {}
-    local env = setmetatable({
+    local env
+    env = setmetatable({
         time=function() return 1800000000 + now end, GetTime=function() return now end,
         GetNormalizedRealmName=function() return rules.realm or "Realm" end, UnitName=function() return name end,
         GetRealmID=function() return rules.realmID or 42 end,
-        Enum={GameRule={RPRuleset="rp",PvPRuleset="pvp",HardcoreRuleset="hc"}},
+        Enum={GameRule={RPRuleset="rp",PvPRuleset="pvp",HardcoreRuleset="hc"},SendAddonMessageResult={Success=0}},
         C_GameRules={IsGameRuleActive=function(flag)
             if rules.failed then error("unavailable") end
             if rules.missing~=flag then return rules[flag]==true end
         end},
         UnitClass=function() return class,class end, UnitFactionGroup=function() return faction or "Alliance" end,
         UnitLevel=function() return 57 end,
-        GetItemCount=function(id,bank) assert(not bank);return id==4357 and 5 or 0 end,
-        C_Item={GetItemIconByID=function(id) if id==280311 then return w.gogglesIcon end end},
+        C_Item={GetItemCount=function(id,bank) assert(not bank);return id==4357 and 5 or 0 end,
+            GetItemIconByID=function(id) if id==280311 then return w.gogglesIcon end end},
         C_Spell={GetSpellTexture=function(id) if id==w.testEnchant then return 136244 end end},
         UnitRace=function() return "Human","Human" end, UnitSex=function() return 3 end,
         GetProfessions=function() return 1,2 end,
@@ -94,8 +95,9 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         GetChannelName=function() return w.channel or 4 end, InCombatLockdown=function() return w.combat or false end,
         UnitInParty=function(target) return target==w.grouped end,
         JoinTemporaryChannel=function(channel) w.joined=channel end,
-        InviteUnit=function(target) w.invited=target;w.invites=(w.invites or 0)+1 end, date=os.date,
-        ChatFrame_SendTell=function(target) w.tell=target end,
+        C_PartyInfo={InviteUnit=function(target) w.invited=target;w.invites=(w.invites or 0)+1 end}, date=os.date,
+        ChatFrameUtil={SendTell=function(target) w.tell=target end},
+        IsShiftKeyDown=function() return w.shift end,
         UnitGUID=function(unit) if unit=="player" or unit==w.nearby then return w.guid or "Player-1234-ABCD1234" end end,
         SetItemRef=function(payload,text,mouse)
             w.opened={payload,text,mouse}
@@ -135,20 +137,31 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         CreateFrame=function(...)
             local o = frame(...)
             if select(1,...)=="EditBox" then w.edit=o end
-            if o.name == "WyftMinimapButton" then w.button = o end
+            if o.name then
+                assert(o.name=="WyftWindow" or o.name=="WyftProfessionViewer", "Unexpected named frame: "..o.name)
+            end
+            if select(1,...)=="Button" and o.parent==env.Minimap then w.button = o end
             if o.name == "WyftWindow" then w.window = o end
-            if o.name == "WyftResizeGrip" then w.grip = o end
+            if select(1,...)=="Button" and o.parent==w.window and not select(4,...) then w.grip = o end
             objects[#objects+1] = o
             return o
         end,
-        C_ChatInfo={RegisterAddonMessagePrefix=function(p) assert(#p<=16); w.prefix=p;return true end, SendAddonMessage=function(p, text, route, target)
+        C_ChatInfo={RegisterAddonMessagePrefix=function(p) assert(#p<=16); w.prefix=p;return 0 end,
+          IsAddonMessagePrefixRegistered=function(p) return p==w.prefix end,
+          SendAddonMessage=function(p, text, route, target)
             assert(p==w.prefix)
+            assert(type(target)=="string" and (route~="CHANNEL" or tonumber(target)==(w.channel or 4)))
             assert(#text <= 250)
             packets[#packets+1] = {p,text,route,name,target}
             return 0
         end}
     }, {__index=_G})
+    env._G=env
     env.C_AddOns={GetAddOnMetadata=function() return rules.version or w.tocVersion end}
+    getmetatable(env).__newindex=function(t,k,v)
+        assert(k=="WyftDB" or k=="WyftModules" or k=="SLASH_WYFT1", "Unexpected addon global: "..k)
+        rawset(t,k,v)
+    end
     local function loadAddon(name,private)
         for file in io.lines(name.."/"..name..".toc") do
             w.tocVersion=w.tocVersion or file:match("^## Version: (.+)$")
@@ -172,7 +185,6 @@ local function client(name, class, saved, fonts, profile, faction, rules)
             SendTellWithMessage=function(target,text) w.to,w.draft=target,text end,
             InsertLink=function(link) w.inserted=link;return true end,
         }
-        env.IsShiftKeyDown=function() return w.shift end
         env.C_Item.GetItemInfo=function(id) if id==2996 then return "Bolt","|Hitem:2996|h[Bolt]|h" end end
         env.C_Spell.GetSpellLink=function(id) return "|Hspell:"..id.."|h[Enchant]|h" end
     end

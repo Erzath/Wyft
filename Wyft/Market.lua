@@ -12,7 +12,9 @@ W.sections={{"all","All","INV_Scroll_03"},{"summon","Summons","Spell_Shadow_Twil
 -- Dependent addons load after this TOC and before PLAYER_LOGIN. Register
 -- declarations first, then build the board once in deterministic order.
 local modules={}
-WyftModules={api=1}
+-- The only public Lua API: dependent TOCs have distinct private tables.
+local WyftModules={api=1}
+_G.WyftModules=WyftModules
 function WyftModules.register(version,id,definition)
     if version~=WyftModules.api or modules[id] or W.modulesReady then return end
     modules[id]=definition
@@ -52,10 +54,7 @@ end
 function W.canPortal(city)
     for _,entry in ipairs(W.portalCities()) do
         if city == entry[1] then
-            local known = C_SpellBook and C_SpellBook.IsSpellKnown or IsPlayerSpell or IsSpellKnown
-            if not known then return true end
-            local ok,learned = pcall(known,entry[2])
-            return not ok or learned ~= false
+            return C_SpellBook.IsSpellKnown(entry[2])
         end
     end
     return false

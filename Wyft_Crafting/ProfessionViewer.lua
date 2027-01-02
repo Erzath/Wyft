@@ -6,15 +6,11 @@ local style=W.style
 -- Resolve links locally. No chat markup or recipe names come from the provider.
 local function hyperlink(r)
     if r.item>0 then
-        local get=C_Item and C_Item.GetItemInfo or GetItemInfo
-        if get then
-            local _,link=get(r.item)
-            if link then return link end
-        end
-        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(r.item) end
+        local _,link=C_Item.GetItemInfo(r.item)
+        if link then return link end
+        C_Item.RequestLoadItemDataByID(r.item)
     else
-        local get=C_Spell and C_Spell.GetSpellLink or GetSpellLink
-        if get then return get(r.id) end
+        return C_Spell.GetSpellLink(r.id)
     end
 end
 
@@ -69,8 +65,7 @@ function W.makeViewer(board,label,button,input,ink,fill)
             end
             W.whisperCrafter(owner.name)
         end
-        local insert=ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink
-        if not insert or not insert(link) then ink(status,"Open chat first, then Shift-click a recipe.") end
+        if not ChatFrameUtil.InsertLink(link) then ink(status,"Open chat first, then Shift-click a recipe.") end
     end
     local send=button(f,344,375,190,"Link to Crafter",function() share(selected,true) end)
     button(f,540,375,120,"Whisper",function() W.whisperCrafter(owner.name) end)
@@ -139,7 +134,7 @@ function W.makeViewer(board,label,button,input,ink,fill)
         end
     end)
     function f:paint()
-        local theme=WyftDB.display.theme
+        local theme=module.db.display.theme
         local wood=not style.flat and theme~="classic"
         town:SetShown(wood)
         title:ClearAllPoints()

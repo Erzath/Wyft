@@ -21,7 +21,7 @@ local function hex(c, fallback)
 end
 
 local function classColor()
-    return hex((CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS or {})[W.class], colors.Blue)
+    return hex((_G.CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS or {})[W.class], colors.Blue)
 end
 
 -- Optional integration: query the running UI, without reading its saved
@@ -251,7 +251,7 @@ end
 function style.apply(options)
     match = options.theme == "match"
     flat = match or options.theme == "modern"
-    local ui = match and type(NaowhForever) == "table" and NaowhForever or {}
+    local ui = match and type(_G.NaowhForever) == "table" and _G.NaowhForever or {}
     profile = type(ui.THEME) == "table" and ui.THEME or {}
     uiFont, headingFont = readFont(ui.UIFontPath), readFont(ui.HeadingFontPath)
     size = 13 + (options.fontDelta or 0)

@@ -13,9 +13,9 @@ for addon in ("Wyft", "Wyft_TradeServices", "Wyft_Crafting"):
     if addon != "Wyft":
         assert "## Dependencies: Wyft" in toc
     files = {p.as_posix(): p for p in root.rglob("*") if p.is_file() and p.name != "Background.tga"}
-    for line in toc:
-        if line.endswith(".lua"):
-            assert f"{addon}/{line}" in files, line
+    declared = [f"{addon}/{line}" for line in toc if line.endswith(".lua")]
+    packaged = sorted(name for name in files if name.endswith(".lua"))
+    assert sorted(declared) == packaged, f"{addon}: every Lua file must appear exactly once in its TOC"
     for notice in ("LICENSE", "SECURITY.md"):
         files[f"{addon}/{notice}"] = Path(notice)
     with zipfile.ZipFile(out / f"{addon}-{version}.zip", "w") as archive:

@@ -26,9 +26,9 @@ function W.setRecipeIcon(texture,r)
         local item=r.item and r.item>0
         local get,id
         if item then
-            get,id=(C_Item and (C_Item.GetItemIconByID or C_Item.GetItemIcon)) or GetItemIcon,r.item
+            get,id=C_Item.GetItemIconByID,r.item
         else
-            get,id=(C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture,r.id
+            get,id=C_Spell.GetSpellTexture,r.id
         end
         if get then
             local ok,value=pcall(get,id)

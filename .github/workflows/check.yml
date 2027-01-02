@@ -15,6 +15,15 @@ jobs:
         run: |
           cmp docs/backdrop.html Wyft/Artwork/backdrop.html
           python3 .github/package.py
+      - name: Audit the shipped Lua against WoW Forever
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wowlua_ls" \
+            https://github.com/TradeSkillMaster/wowlua-ls/releases/download/v1.3.0/wowlua_ls-x86_64-unknown-linux-gnu
+          echo "cccdc944e8486857b4a5466ff33e7034cf10a03b9aab3ebe71f4f9245baa29b8  $RUNNER_TEMP/wowlua_ls" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/wowlua_ls"
+          for archive in build/*.zip; do unzip -q "$archive" -d "$RUNNER_TEMP/wyft-audit"; done
+          echo '{"flavors":["forever"]}' > "$RUNNER_TEMP/wyft-audit/.wowluarc.json"
+          "$RUNNER_TEMP/wowlua_ls" check "$RUNNER_TEMP/wyft-audit" --severity hint
       - uses: actions/upload-artifact@v4
         with:
           name: Wyft

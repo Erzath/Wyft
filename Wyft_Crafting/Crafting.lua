@@ -36,19 +36,13 @@ function W.tradeCode(payload, owner)
     return skillLines[tonumber(line)]
 end
 
-function W.whisperCrafter(name)
-    local tell=ChatFrameUtil and ChatFrameUtil.SendTell or ChatFrame_SendTell
-    if not tell or not pcall(tell,name) then
-        W.notice("Whisper with /w "..name.." followed by your message.")
-    end
-end
+W.whisperCrafter=W.whisperPlayer
 
 local function ownBook(api)
     return api and not (api.IsTradeSkillLinked and api.IsTradeSkillLinked())
         and not (api.IsTradeSkillGuild and api.IsTradeSkillGuild())
         and not (api.IsTradeSkillGuildMember and api.IsTradeSkillGuildMember())
         and not (api.IsNPCCrafting and api.IsNPCCrafting())
-        and not (api.IsTradeSkillNPC and api.IsTradeSkillNPC())
         and (not api.IsTradeSkillReady or api.IsTradeSkillReady())
 end
 
@@ -81,7 +75,7 @@ local function currentLink()
 end
 
 function W.captureLink(link)
-    if not WyftDB or not WyftDB.books then return end
+    if not module.db or not module.db.books then return end
     if not link then
         local ok,value = pcall(currentLink)
         if not ok then return end
@@ -92,11 +86,11 @@ function W.captureLink(link)
     local guid = UnitGUID("player")
     local code = guid and W.tradeCode(payload,guid)
     if not code then return end
-    local book = WyftDB.books[code] or {listed=false}
+    local book = module.db.books[code] or {listed=false}
     if book.link ~= payload then
         book.known=nil
         book.link = payload
-        WyftDB.books[code] = book
+        module.db.books[code] = book
         W.dirty = true
     end
     return code
@@ -125,7 +119,7 @@ local function snapshot(code)
         if info and info.learned and info.recipeID==id then known[id]=true end
     end
     if next(known) then
-        local book=WyftDB.books[code]
+        local book=module.db.books[code]
         local count=W.savedCount({link=book.link,known=known},code)
         if count>0 then
             book.known=known
@@ -176,7 +170,7 @@ function W.savedCount(book,code)
 end
 
 function W.bookPacket(code)
-    local book=WyftDB.books[code]
+    local book=module.db.books[code]
     if not W.hasBook(book,code) or not book.known then return "-" end
     local data=index(code)
     local parts={data.header}
@@ -210,7 +204,7 @@ end
 function W.tradePackets(spec)
     local links = {}
     for code in spec:gmatch(".") do
-        local book = WyftDB.books[code]
+        local book = module.db.books[code]
         if book and book.link and W.tradeCode(book.link,UnitGUID("player")) == code then
             links[#links+1] = book.link
         end
@@ -237,7 +231,7 @@ end
 function W.publishedBooks()
     local spec = ""
     for code in W.professionOrder:gmatch(".") do
-        local book = WyftDB.books[code]
+        local book = module.db.books[code]
         if book and book.listed and W.savedCount(book,code)>0 then spec = spec .. code end
     end
     return spec

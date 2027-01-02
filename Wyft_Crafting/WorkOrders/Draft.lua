@@ -8,11 +8,9 @@ W.materialOptions=supplies
 
 function W.materials(recipe,crafts)
     local result = {}
-    local count = C_Item and C_Item.GetItemCount or GetItemCount
     for i=1,#recipe.mats,2 do
         local id=recipe.mats[i]
-        local ok,amount=false,nil
-        if count then ok,amount=pcall(count,id,false) end
+        local ok,amount=pcall(C_Item.GetItemCount,id,false)
         result[#result+1]={id=id,name=W.reagents[id],need=recipe.mats[i+1]*crafts,owned=ok and amount or nil}
     end
     return result
@@ -95,7 +93,7 @@ function W.makeDraft(parent,label,button,input,ink,back)
     save=button(f,480,562,186,"Save draft",function()
         local draft,err=f:read()
         if not draft then message:SetText(err);return end
-        WyftDB.orderDraft=draft
+        module.db.orderDraft=draft
         message:SetText("Draft saved on this character. Reopen with Resume draft.")
     end)
     function f:open(r,draft)

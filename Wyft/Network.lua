@@ -16,9 +16,8 @@ local function scope()
     if not rules or not rules.RPRuleset or not rules.PvPRuleset or not api or not api.IsGameRuleActive then return end
     local rp=api.IsGameRuleActive(rules.RPRuleset)
     local pvp=api.IsGameRuleActive(rules.PvPRuleset)
-    local hc
-    if rules.HardcoreRuleset then hc=api.IsGameRuleActive(rules.HardcoreRuleset)
-    elseif api.IsHardcoreActive then hc=api.IsHardcoreActive() end
+    if not rules.HardcoreRuleset then return end
+    local hc=api.IsGameRuleActive(rules.HardcoreRuleset)
     if type(rp)~="boolean" or type(pvp)~="boolean" or type(hc)~="boolean" then return end
     local id=GetRealmID()
     if type(id)~="number" or id<0 or id>9999999 or id%1~=0 then return end
@@ -84,9 +83,9 @@ local function send(target, ...)
     if not target then return false end
     local data = table.concat({...}, "|")
     if #data > 250 then return false end
-    local ok, result = pcall(C_ChatInfo.SendAddonMessage, prefix, data, route, target)
-    local codes = Enum and Enum.SendAddonMessageResult
-    return ok and (result == nil or result == true or result == (codes and codes.Success or 0))
+    -- Forever's generated API declares a string target, including channel IDs.
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, prefix, data, route, tostring(target))
+    return ok and result == Enum.SendAddonMessageResult.Success
 end
 
 local function advertise(d)
@@ -244,8 +243,7 @@ function W.invite(q)
         return W.notice("Ready for " .. q.name .. ". Complete the trade in game.")
     end
     if InCombatLockdown() then return W.notice("Try again outside combat.") end
-    local invite = C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
-    if not invite or not pcall(invite, q.name) then return W.notice("Invite manually: /invite " .. q.name) end
+    if not pcall(C_PartyInfo.InviteUnit, q.name) then return W.notice("Invite manually: /invite " .. q.name) end
     q.accepted = true
     reply(1)
     W.notice("Invite requested for " .. q.name .. ". Check your party before casting.")
@@ -471,8 +469,9 @@ end
 -- Register only our own scope and never negotiate down to WYFT1.
 local function connectScope()
     local ok,p,c,side=pcall(scope)
-    if not ok or not p or C_ChatInfo.RegisterAddonMessagePrefix(p)==false or
-        (C_ChatInfo.IsAddonMessagePrefixRegistered and not C_ChatInfo.IsAddonMessagePrefixRegistered(p)) then
+    -- A duplicate registration can still be active. Check the final state.
+    if ok and p then C_ChatInfo.RegisterAddonMessagePrefix(p) end
+    if not ok or not p or not C_ChatInfo.IsAddonMessagePrefixRegistered(p) then
         W.scopeMissing=true
         return
     end
@@ -502,8 +501,7 @@ local function tick()
         W.channelID = id and id > 0 and id or nil
         if not W.channelID and now >= nextJoin then
             nextJoin = now + 30
-            local join = JoinTemporaryChannel or JoinChannelByName
-            if join then pcall(join, channel) end
+            pcall(JoinTemporaryChannel, channel)
         end
     end
     for k, untilTime in pairs(declineCooldown) do

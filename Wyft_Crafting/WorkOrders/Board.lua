@@ -18,7 +18,7 @@ local function makeHistory(parent,label,button,ink)
     end
     local prev,nextPage
     function f:draw(start)
-        local log=WyftDB.orderHistory
+        local log=module.db.orderHistory
         offset=math.max(0,math.min(start,#log-7))
         prev:SetEnabled(offset>0)
         nextPage:SetEnabled(offset+7<#log)
@@ -144,7 +144,7 @@ function W.makeOrderBoard(parent,label,button,input,ink,fill)
     local back=button(detail,22,562,118,"Back",function() selected=nil;f:update() end)
     local whisper=button(detail,145,562,112,"Whisper",function()
         local name=current and (current.peer or current.owner)
-        if name and ChatFrame_SendTell then ChatFrame_SendTell(name) end
+        if name then W.whisperPlayer(name) end
     end)
     local secondary=button(detail,269,562,177,"",function()
         if current==O.mine then O.cancel() elseif current==O.claimed then O.release() end

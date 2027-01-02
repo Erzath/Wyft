@@ -97,6 +97,16 @@ Run `lua5.1 tests/wyft.lua` from the repository root. Each push and pull
 request runs the same simulation. For changes affecting discovery or ordering,
 include a test demonstrating the effect on competing listings.
 
+CI also extracts the three ZIPs together and runs
+[`wowlua_ls`](https://github.com/TradeSkillMaster/wowlua-ls) v1.3.0 with
+`check <extracted-directory> --severity hint` and `{"flavors":["forever"]}`
+in that directory's `.wowluarc.json`. No diagnostic categories are disabled.
+
+Core exports `WyftModules` for dependent addons and owns the `WyftDB`
+per-character save. `SLASH_WYFT1` and `SlashCmdList.WYFT` register `/wyft`.
+Only `WyftWindow` and `WyftProfessionViewer` are named frames so Escape can
+close them via `UISpecialFrames`. Other UI frames stay private.
+
 When reporting an in-game issue, include your client build, Wyft version,
 the steps taken by each player, and any Lua error. Please redact player names.
 

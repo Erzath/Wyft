@@ -1,6 +1,5 @@
 local _, W = ...
-local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.21.3"
+W.version=C_AddOns.GetAddOnMetadata("Wyft","Version") or "0.21.4"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -70,11 +69,11 @@ local function artwork(parent, x, y, size)
 end
 
 local function ink(text, value, secondary)
-    local shade = style.flat and (secondary and style.muted or style.fg)
+    local textColor = style.flat and (secondary and style.muted or style.fg)
         or options.theme == "classic" and (secondary and "ebd7ad" or gold)
         or (secondary and "4f2b13" or "301707")
     text:SetShadowOffset(0, options.theme == "classic" and -1 or 0)
-    text:SetText(color(shade, value))
+    text:SetText(color(textColor, value))
 end
 
 local function listingInk(text,value,secondary,cardColor)
@@ -96,7 +95,7 @@ local function placeWindow()
 end
 
 local function makeGrip()
-    local grip = CreateFrame("Button", "WyftResizeGrip", win)
+    local grip = CreateFrame("Button", nil, win)
     grip:SetSize(22,22)
     grip:SetPoint("BOTTOMRIGHT", -1, 1)
     grip:SetFrameLevel(win:GetFrameLevel()+10)
@@ -436,7 +435,8 @@ local function makeLocationMenu()
     menu:Hide()
     local heading = label(menu,14,14,535,"GameFontNormal")
     local custom = input(40,410,"Custom landmark",48,"",nil,menu)
-    local choices, continent, zone, stage = {}
+    local choices = {}
+    local continent, zone, stage
     local function close()
         custom:ClearFocus()
         menu:Hide()
@@ -562,7 +562,8 @@ local function makePicker()
     local f = CreateFrame("Frame",nil,win)
     f:SetAllPoints()
     f:Hide()
-    local choices, index, query = {}, 1
+    local choices, index = {}, 1
+    local query
     local heading = label(f,24,84,440,"GameFontNormalLarge")
     heading:SetText("Choose a typeface")
     local function back()
@@ -713,7 +714,8 @@ local function makeProfessionMenu()
     fill(menu,0.045,0.065,0.08,1)
     menu:Hide()
     local title = label(menu,14,14,520,"GameFontNormalLarge")
-    local choices, seller = {}
+    local choices = {}
+    local seller
     local function selectCode(code)
         menu:Hide()
         if seller then W.showProfession(seller,code)
@@ -1025,6 +1027,9 @@ local function action(row, n)
 end
 
 local function makeRow()
+    ---@class WyftHistoryRow : Frame
+    ---@field item table?
+    ---@field place string
     local r = CreateFrame("Frame", nil, win)
     r.stripe = fill(r, 0.2, 0.09, 0.02, 0)
     r.icon = artwork(r, 10, 5, 30)
@@ -1368,7 +1373,7 @@ local function chooseOffer(id)
 end
 
 local function minimapButton()
-    local b = CreateFrame("Button", "WyftMinimapButton", Minimap)
+    local b = CreateFrame("Button", nil, Minimap)
     b:SetSize(32, 32)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(Minimap:GetFrameLevel() + 10)
@@ -1382,7 +1387,8 @@ local function minimapButton()
     local function position()
         local angle = WyftDB.minimapAngle or math.rad(225)
         local x, y = math.cos(angle), math.sin(angle)
-        if GetMinimapShape and GetMinimapShape() == "SQUARE" then
+        local shape = _G.GetMinimapShape -- optional minimap skin integration
+        if type(shape)=="function" and shape() == "SQUARE" then
             local edge = math.max(math.abs(x), math.abs(y))
             x, y = x / edge, y / edge
         end

@@ -19,13 +19,12 @@ local function changed(message)
 end
 
 local function inviteBuyer(name)
-    if WyftDB.display.manualOrders then return "Invite manually: /invite "..name end
+    if module.db.display.manualOrders then return "Invite manually: /invite "..name end
     if (UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) then
         return name.." is already in your group."
     end
-    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
-    if invite and not InCombatLockdown() then
-        local ok,result=pcall(invite,name)
+    if not InCombatLockdown() then
+        local ok,result=pcall(C_PartyInfo.InviteUnit,name)
         if ok and result~=false then return "Party invite requested for "..name.."." end
     end
     return "Invite manually: /invite "..name
@@ -36,7 +35,7 @@ end
 function W.initOrders(send,key,token,identifier,valid,faction)
     local cooldown={}
     local function record(row,status)
-        local history=WyftDB.orderHistory
+        local history=module.db.orderHistory
         table.insert(history,1,{spell=row.spell,crafts=row.crafts,fee=row.fee,peer=row.peer,
             role=row==O.mine and "Buyer" or "Crafter",status=status,at=time()})
         if #history>50 then table.remove(history) end
@@ -66,7 +65,7 @@ function W.initOrders(send,key,token,identifier,valid,faction)
         row.state="Open"
         if not advertise(row) then return nil,"Could not post. Check your channel and retry." end
         O.mine=row
-        WyftDB.orderDraft=draft
+        module.db.orderDraft=draft
         changed("Work order posted.")
         return true
     end

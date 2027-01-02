@@ -10,8 +10,7 @@ local outcomes={
 R.outcomes=outcomes
 
 function W.whisperPlayer(name)
-    local tell=ChatFrameUtil and ChatFrameUtil.SendTell or ChatFrame_SendTell
-    if not tell or not pcall(tell,name) then W.notice("Whisper with /w "..name.." followed by your message.") end
+    if not pcall(ChatFrameUtil.SendTell,name) then W.notice("Whisper with /w "..name.." followed by your message.") end
 end
 
 function W.reviewTooltip(name,role)

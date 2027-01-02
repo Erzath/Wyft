@@ -28,7 +28,7 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         draft:open(r,saved)
     end
     local resume=button(browser,523,79,144,"Resume draft",function()
-        local saved=WyftDB.orderDraft
+        local saved=module.db.orderDraft
         if saved and W.recipes[saved.spell] then edit(W.recipes[saved.spell],saved) end
     end)
     local info = label(browser,22,173,645,"GameFontHighlightSmall")
@@ -67,7 +67,8 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
     menu:EnableMouse(true)
     fill(menu,0.045,0.065,0.08,1)
     menu:Hide()
-    local choices,field = {}
+    local choices = {}
+    local field
     for i=1,36 do
         choices[i]=button(menu,7+(i-1)%4*161,7+math.floor((i-1)/4)*35,155,"",function(self)
             filters[fields[field]]=self.value
@@ -133,7 +134,7 @@ function W.makeOrders(win,label,button,input,ink,fill,find)
         if not catalogReady then search();catalogReady=true end
         browser:SetShown(tab=="Place Order")
         if tab=="Place Order" then board:Hide() else board:open(tab) end
-        resume:SetEnabled(WyftDB.orderDraft~=nil and W.recipes[WyftDB.orderDraft.spell]~=nil)
+        resume:SetEnabled(module.db.orderDraft~=nil and W.recipes[module.db.orderDraft.spell]~=nil)
     end
     function f:open() self:switch("Place Order") end
     function f:refresh()

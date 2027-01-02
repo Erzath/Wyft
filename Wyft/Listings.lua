@@ -19,7 +19,9 @@ local function unitFor(guid)
     if not guid or guid == "-" then return end
     if UnitTokenFromGUID then
         local ok,unit = pcall(UnitTokenFromGUID,guid)
-        if ok and unit and UnitGUID(unit)==guid then return unit end
+        if ok and canaccessvalue(unit) then
+            if unit and UnitGUID(unit)==guid then return unit end
+        end
     end
     for _,unit in ipairs({"target","focus","party1","party2","party3","party4"}) do
         if UnitGUID(unit)==guid then return unit end
@@ -155,12 +157,15 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                          {410,72,"Price"},{486,32,"Wait"},{518,125,"Actions"}}) do
         columns[#columns+1] = {label(header,col[1],1,col[2],"GameFontHighlightSmall"),col[3]}
     end
-    local location = CreateFrame("Button",nil,header)
-    location:SetPoint("TOPLEFT",297,0)
-    location:SetSize(109,20)
-    location:SetScript("OnClick",openLocation)
+    local locationHeader = CreateFrame("Button",nil,header)
+    locationHeader:SetPoint("TOPLEFT",297,0)
+    locationHeader:SetSize(109,20)
+    locationHeader:SetScript("OnClick",openLocation)
     local pool = {}
     for i=1,10 do
+        ---@class WyftListingRow : Frame
+        ---@field item table?
+        ---@field who string
         local r = CreateFrame("Frame",nil,board)
         pool[i]=r
         r.surface = r:CreateTexture(nil,"BACKGROUND")
