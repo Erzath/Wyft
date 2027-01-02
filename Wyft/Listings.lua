@@ -183,6 +183,24 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
         r.book = button(r,0,0,90,"Book",function() action(r,2) end)
         r.view = button(r,0,0,90,"View",function() action(r,1) end)
         r.book.wyftPrimary=true
+        -- Disabled buttons don't consistently receive mouse events in WoW.
+        local help=CreateFrame("Frame",nil,r.book)
+        r.bookHelp=help
+        help:SetAllPoints(r.book)
+        help:EnableMouse(true)
+        help:Hide()
+        help:SetScript("OnEnter",function()
+            local reason=r.item and W.bookingBlock(r.item)
+            if not reason then return end
+            GameTooltip:SetOwner(r.book,"ANCHOR_CURSOR")
+            GameTooltip:SetText("Booking unavailable")
+            GameTooltip:AddLine(reason,1,0.8,0.5,true)
+            GameTooltip:Show()
+        end)
+        help:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        help:SetScript("OnHide",function()
+            if GameTooltip:IsOwned(r.book) then GameTooltip:Hide() end
+        end)
         local function remember() r.pressed=r.item end
         r.book:SetScript("OnMouseDown",remember)
         r.view:SetScript("OnMouseDown",remember)
@@ -297,7 +315,9 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                 r.view:Show()
                 style.caption(r.view,craft and "View" or (compact and "Tell" or "Whisper"))
                 style.caption(r.book,craft and "Whisper" or "Book")
-                r.book:SetEnabled(not W.bookingBlock(item))
+                local blocked=W.bookingBlock(item)
+                r.book:SetEnabled(not blocked)
+                r.bookHelp:SetShown(not not blocked)
             end
         end
     end

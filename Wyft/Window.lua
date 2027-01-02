@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.21.1"
+W.version=(metadata and metadata("Wyft","Version")) or "0.21.2"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -1328,7 +1328,7 @@ function W.refresh(paging)
         previous:SetEnabled(page > 1)
         following:SetEnabled(page < pages)
     end
-    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Wyft "..W.version.."   /   Customize in Options"))
+    feedback:SetText(color(style.flat and style.muted or muted, W.message or "Customize in Options"))
 end
 
 local function choose(id)
@@ -1473,9 +1473,9 @@ local function makeWindow()
         insets={left=7, right=7, top=7, bottom=7},
     }
     classic:SetBackdrop(style.classicBackdrop)
-    local title = label(win, 155, 14, 380, "GameFontNormalLarge")
+    local title = label(win, 238, 14, 214, "GameFontNormalLarge")
     title:SetJustifyH("CENTER")
-    title:SetText((#W.sections==3 and "Wyft   /   Summons & Portals" or "Wyft   /   Service Board").."   v"..W.version)
+    title:SetText(#W.sections==3 and "Wyft Travel" or "Wyft Service Board")
     network = label(win, 490, 52, 170)
     network:SetJustifyH("RIGHT")
     nativeClose = CreateFrame("Button", nil, win, "UIPanelCloseButton")
@@ -1657,7 +1657,8 @@ function W.init()
     empty.hint = label(empty, 45, 406, 600)
     empty.heading:SetJustifyH("CENTER")
     empty.hint:SetJustifyH("CENTER")
-    feedback = label(win, 20, 568, 395, "GameFontHighlightSmall")
+    label(win,20,568,68,"GameFontNormalSmall"):SetText("v"..W.version)
+    feedback = label(win, 90, 568, 325, "GameFontHighlightSmall")
     previous = button(win, 422, 561, 46, "<", function() changePage(-1) end)
     counter = label(win, 471, 568, 148,"GameFontHighlightSmall")
     counter:SetJustifyH("CENTER")

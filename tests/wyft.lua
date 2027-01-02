@@ -126,7 +126,7 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         Minimap={GetFrameLevel=function() return 3 end, IsShown=function() return true end,
             GetWidth=function() return 140 end, GetHeight=function() return 140 end,
             GetCenter=function() return 300,200 end, GetEffectiveScale=function() return 0.5 end},
-        GameTooltip={Hide=noop,Show=noop,SetOwner=noop,SetText=function() w.tip={} end,
+        GameTooltip={Hide=noop,Show=noop,SetOwner=function(_,owner) w.tipOwner=owner end,SetText=function() w.tip={} end,
             AddLine=function(_,s) w.tip[s]=true end},
         GetCursorPosition=function() return w.px or 150,w.py or 140 end,
         CreateFrame=function(...)
@@ -412,9 +412,13 @@ do
     deliver()
     row.scripts.OnEnter()
     assert(not row.book:IsEnabled() and viewer.tip[viewer.bookingBlock(row.item)])
+    assert(row.bookHelp:IsShown())
+    row.bookHelp.scripts.OnEnter()
+    assert(viewer.tipOwner==row.book and viewer.tip[viewer.bookingBlock(row.item)])
     viewer.resolve(viewer.queue[1],true)
     deliver()
     assert(row.book:IsEnabled() and viewer.bookingBlock({name="Other",service="portal"}))
+    assert(not row.bookHelp:IsShown())
     viewer.click("Book")
     deliver()
     assert(#seller.queue==1 and viewer.ride and not row.book:IsEnabled())
