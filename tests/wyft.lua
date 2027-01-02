@@ -58,6 +58,9 @@ function widget:GetFrameLevel() return 1 end
 function widget:SetScale(v) self.scale = v end
 function widget:SetAtlas(v) self.atlas=v end
 function widget:GetScale() return self.scale end
+function widget:GetRight() return self.right or 1200 end
+function widget:GetLeft() return self:GetRight()-690 end
+function widget:SetPoint(...) self.anchor={...} end
 function widget:GetCenter() return 980,530 end
 function widget:StartMoving() self.dragging = true end
 function widget:StopMovingOrSizing() self.dragging = false end
@@ -1118,6 +1121,7 @@ patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"L|"..bookID.."|"..bits,"WHISPER
 assert(not patron.viewer:IsShown())
 deliver()
 assert(patron.viewer:IsShown() and not pcall(patron.click,"Linen Cloak"))
+assert(patron.viewer.anchor[2]==patron.window and patron.viewer.anchor[3]=="TOPRIGHT")
 assert(patron.visibleListings()[1].item==listing)
 patron.input("Search learned recipes","zzz")
 assert(not pcall(patron.click,"Link to Crafter"))
@@ -1128,9 +1132,11 @@ patron.shift=false
 patron.click("Link to Crafter")
 assert(patron.to=="Stitch" and patron.inserted=="|Hitem:2996|h[Bolt]|h" and patron.draft==patron.inserted.." ")
 patron.viewer:Hide()
+patron.window.right=1900
 patron.click("View")
 deliver()
 assert(not patron.opened and patron.viewer:IsShown())
+assert(patron.viewer.anchor[3]=="TOPLEFT")
 patron.viewer:open({name="Enchanter"},"e",{[7418]=true})
 patron.shift=true
 patron.click("Enchant Bracer - Inferior Stamina")

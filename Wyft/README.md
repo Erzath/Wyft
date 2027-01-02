@@ -1,4 +1,4 @@
-# Wyft 0.21.2
+# Wyft 0.21.3
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -210,6 +210,7 @@ last saved learned recipes for that listing. Both players should update to
 learning recipes, and let it finish loading to refresh your saved list.
 
 The separate movable viewer shows only matching recipes in Wyft's catalog.
+It opens to the board's right when space permits. Drag it to reposition it.
 Search, cycle categories, scroll with the mouse wheel, and select a recipe
 to see materials for one craft and your bag counts. Shift-click a recipe
 to link the item or enchant in chat, or use **Link to Crafter** to prepare

@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
 ## Title: Wyft - Crafting & Work Orders
 ## Notes: Adds profession listings, learned recipes and customer crafting orders to Wyft.
-## Version: 0.21.0
+## Version: 0.21.3
 ## Dependencies: Wyft
 ## X-License: GPL-3.0-only
 ## Author: Wyft Contributors
