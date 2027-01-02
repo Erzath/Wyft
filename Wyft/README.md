@@ -1,4 +1,4 @@
-# Wyft 0.19.2
+# Wyft 0.20.0
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -13,8 +13,7 @@ with this version.
 ## Install
 
 Install [Wyft on CurseForge](https://www.curseforge.com/wow/addons/wyft-summons-portals-more)
-or use the ZIP attached to a GitHub release. To receive development builds
-in the CurseForge app, set Wyft's release channel to **Alpha**.
+or use the ZIP attached to a stable GitHub release.
 
 Exit the client and extract the zip into the game's `Interface\AddOns` folder.
 Check that `Interface\AddOns\Wyft\Wyft.toc` exists (no nested `Wyft` folder).
@@ -239,6 +238,22 @@ type `/wyft link` to retry. A chat link alone cannot supply your recipes.
 - `/wyft history` shows up to 100 recent completions, plus lifetime provider
   totals. These are quoted prices, not measured gold income. This data and
   the last prices are stored per character in `WyftDB`.
+
+## Player records and travel reviews
+
+Right-click a queue entry or use **Review** in History. Private stars,
+notes, payment flags and Avoid stay on this character. **Done** never posts
+a review. Only eligible completed Wyft summons and portals enable **Publish**.
+Select a separate public score and optional outcome, then publish or withdraw.
+Customer and provider scores are separate. A newer vote replaces your previous
+vote for that character and role. The review names both characters.
+
+Feedback comes from players, not verified payments. Each client sees its own
+30-day sample, not a global database. **Check online** asks online reviewers
+for their latest votes. Withdrawals reach connected clients and can be picked
+up on a later check; offline copies can persist until expiry. No forwarding,
+automatic blocks, queue changes or ranking penalties. The addon cannot prove
+that a modified client actually completed a booking.
 
 ## Private provider preferences
 

@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.19.2"
+W.version=(metadata and metadata("Wyft","Version")) or "0.20.0"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -801,17 +801,22 @@ end
 
 local function makeProviderMenu()
     local f = CreateFrame("Frame",nil,win)
-    f:SetPoint("TOPLEFT",66,-229)
-    f:SetSize(558,194)
+    f:SetPoint("TOPLEFT",66,-103)
+    f:SetSize(558,438)
     f:SetFrameLevel(win:GetFrameLevel()+22)
     f:EnableMouse(true)
     fill(f,0.045,0.065,0.08,1)
     f:Hide()
     local title = label(f,16,15,410,"GameFontNormalLarge")
     local hint = label(f,16,49,528,"GameFontHighlightSmall")
-    local name
+    local name,role,entry,score,reason
+    local R=W.reviews
+    local function fieldFor(field)
+        if role=="buyer" and field=="rating" then return "buyerRating" end
+        return field
+    end
     local function change(field,value)
-        W.setPreference(name,field,value)
+        W.setPreference(name,fieldFor(field),value)
         f:update()
         reset()
     end
@@ -831,23 +836,87 @@ local function makeProviderMenu()
         scores[i].wyftSelected = true
     end
     button(f,366,150,176,"Clear rating",function() change("rating",nil) end)
+    local note=input(16,390,"Private note",90,"",nil,f)
+    note.hint:ClearAllPoints()
+    note.hint:SetPoint("TOPLEFT",16,-186)
+    note:ClearAllPoints()
+    note:SetPoint("TOPLEFT",21,-205)
+    button(f,410,204,132,"Save note",function()
+        local text=note:GetText():gsub("[|%c]","")
+        change("note",text~="" and text or nil)
+        note:ClearFocus()
+        W.notice("Private note saved.")
+    end)
+    local flag=button(f,16,239,257,"",function()
+        local pref=W.preference(name) or {}
+        local field=role.."Flag"
+        local value=(pref[field] or 1)%#R.outcomes[role]+1
+        change(field,value~=1 and value or nil)
+    end)
+    local finish=button(f,283,239,259,"Done + unpaid (private)",function()
+        for _,q in ipairs(W.queue) do
+            if q==entry then
+                W.setPreference(name,"buyerFlag",3)
+                W.resolve(q,true)
+                f:Hide()
+                reset()
+                return
+            end
+        end
+        f:Hide()
+    end)
+    local public=label(f,16,282,390)
+    local status=label(f,16,407,528,"GameFontHighlightSmall")
+    button(f,410,275,132,"Check online",function()
+        status:SetText(R.query and R.query(name,role) and "Asked online reviewers. Only direct replies count." or "Wait 10 seconds or check the channel.")
+    end)
+    label(f,16,313,530,"GameFontHighlightSmall"):SetText("Public travel review • Both names, score and outcome shared for up to 30 days.")
+    local stars=button(f,16,337,168,"",function() score=score%5+1;f:update() end)
+    local outcome=button(f,191,337,180,"",function() reason=reason%#R.outcomes[role]+1;f:update() end)
+    local function publish(value)
+        local ok,msg=R.publish(name,role,value,reason)
+        status:SetText(msg or "Review unavailable.")
+        if ok then score,reason=0,1;f:update();reset() end
+    end
+    local post=button(f,378,337,164,"Publish review",function() publish(score) end)
+    local mine=label(f,16,375,350)
+    local withdraw=button(f,378,370,164,"Withdraw review",function() publish(0) end)
+    function R.refresh()
+        if not f:IsShown() or not name or not R.summary then return end
+        local text,issues=R.summary(name,role)
+        public:SetText("Public: "..text.."   /   "..issues..(role=="buyer" and " unpaid reports" or " not delivered"))
+    end
     function f:update()
         local record = W.preference(name) or {}
-        title:SetText(name)
+        title:SetText(name.."  /  "..(role=="buyer" and "Customer" or "Provider"))
         hint:SetText("Private on this character. Avoid hides listings and declines new requests.")
         style.caption(bookmark,record.bookmark and "Remove bookmark" or "Bookmark")
         style.caption(avoid,record.avoid and "Remove avoid" or "Avoid")
-        rating:SetText("Your rating: "..(record.rating and record.rating.."/5" or "Not rated"))
-        for i,b in ipairs(scores) do b:SetEnabled(record.rating~=i) end
+        local value=record[fieldFor("rating")]
+        rating:SetText("Private rating: "..(value and value.."/5" or "Not rated"))
+        for i,b in ipairs(scores) do b:SetEnabled(value~=i) end
+        style.caption(flag,"Private: "..R.outcomes[role][record[role.."Flag"] or 1])
+        finish:SetShown(role=="buyer" and entry.row~=nil and entry.row.fare>0)
+        style.caption(stars,score==0 and "Choose score" or "Public: "..score.."/5")
+        style.caption(outcome,R.outcomes[role][reason])
+        post:SetEnabled(score>0 and R.publish~=nil)
+        local v=R.mine and R.mine(name,role)
+        local active=v and v.stars>0
+        withdraw:SetEnabled(not not active)
+        mine:SetText(active and ("Published: "..v.stars.."/5  /  "..R.outcomes[role][v.reason]) or "No public review by you")
+        R.refresh()
     end
     function f:open(item)
         GameTooltip:Hide()
         locationMenu:Hide()
         serviceMenu:Hide()
         professionMenu:Hide()
-        name = item.name
-        self:update()
+        name,entry,score,reason=item.name,item,0,1
+        role=(item.row or item.role=="Provider") and "buyer" or "seller"
+        note:SetText((W.preference(name) or {}).note or "")
+        status:SetText("Player reports only. Wyft cannot verify payment. Public reviews require a completed trip.")
         self:Show()
+        self:update()
     end
     return f
 end
@@ -923,6 +992,7 @@ local function action(row, n)
         return W.notice("The list changed. Check the row and click again.")
     end
     if not item then return end
+    if n==4 then return providerMenu:open(item) end
     if panel == "Ride" then
         if n==3 then return providerMenu:open(item) end
         if item.service == "craft" then
@@ -932,6 +1002,7 @@ local function action(row, n)
                 W.whisperCrafter(item.name)
             elseif code or #item.spec == 1 then W.showProfession(item,code or item.spec)
             else professionMenu:open(item) end
+        elseif n==1 then W.whisperPlayer(item.name)
         else W.book(item) end
     elseif panel == "Drive" then
         if n == 1 then W.invite(item) else W.resolve(item, n == 2) end
@@ -949,16 +1020,20 @@ local function makeRow()
     r.invite = button(r, 486, 8, 62, "Invite", function() action(r, 1) end)
     r.done = button(r, 548, 8, 60, "Done", function() action(r, 2) end)
     r.drop = button(r, 608, 8, 38, "X", function() action(r, 3) end)
+    r.review = button(r, 502, 8, 128, "Review", function() action(r,4) end)
     local function remember() r.pressed = r.item end
-    for _, b in ipairs({r.invite, r.done, r.drop}) do
+    for _, b in ipairs({r.invite, r.done, r.drop,r.review}) do
         b:SetScript("OnMouseDown", remember)
     end
     r:EnableMouse(true)
+    r:SetScript("OnMouseDown",function(_,mouse) if mouse=="RightButton" then action(r,4) end end)
     r:SetScript("OnEnter", function()
         if not r.item then return end
         GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
         GameTooltip:SetText(r.item.name)
         GameTooltip:AddLine(r.place, 1, 1, 1, true)
+        W.reviewTooltip(r.item.name,(r.item.row or r.item.role=="Provider") and "buyer" or "seller")
+        GameTooltip:AddLine("Right-click for notes, reviews and Avoid.",0.5,0.9,1)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -991,6 +1066,7 @@ layoutRow = function(r, i)
     move(r.invite, 476, 8)
     move(r.done, 538, 8)
     move(r.drop, 598, 8)
+    move(r.review,502,8)
 end
 
 local function drawRow(r, item, index)
@@ -1001,6 +1077,7 @@ local function drawRow(r, item, index)
     r.invite:SetShown(drive)
     r.done:SetShown(drive)
     r.drop:SetShown(drive)
+    r.review:SetShown(not drive)
     local title, sub, fare
     if drive then
         r.place = W.location(item.row)
@@ -1009,6 +1086,11 @@ local function drawRow(r, item, index)
         style.caption(r.invite,group and "Invite" or "Ready")
         local status = group and "Invite requested" or "Ready to trade"
         sub = (item.accepted and status or "Waiting") .. (item.manual and " (manual)" or "") .. "   /   " .. r.place
+        local pref=W.preference(item.name)
+        local score,issues,reviews=W.reviews.summary(item.name,"buyer")
+        if reviews>0 then title=title.."   "..score end
+        if pref and pref.buyerFlag==3 then sub="! Previously unpaid (your note)  /  "..sub
+        elseif issues>0 then sub="! "..issues.." unpaid report(s)  /  "..sub end
         fare = item.row.fare
         r.invite:SetEnabled(index == 1)
     else
@@ -1179,7 +1261,7 @@ function W.refresh(paging)
     else
         results = WyftDB.history
         summary:SetText("Provider: " .. WyftDB.completed .. " completed   /   " .. W.money(WyftDB.total) .. " quoted")
-        detail:SetText("Last 100 completions on this character. Prices are not verified payments.")
+        detail:SetText("Review completed trips or save private notes. Prices are not verified payments.")
     end
     empty:SetShown(#results == 0 and not settingUp)
     if #results == 0 then

@@ -172,9 +172,10 @@ function W.stop(service)
     W.notice((service and "Listing closed." or "All listings closed.") .. " Existing requests stay in your queue.")
 end
 
-local function record(role, other, row)
+local function record(role, other, row, eligible)
     local history = WyftDB.history
-    table.insert(history, 1, {role=role, name=other, place=W.location(row), fare=row.fare, at=time(), service=row.service})
+    table.insert(history, 1, {role=role, name=other, place=W.location(row), fare=row.fare, at=time(), service=row.service,
+        reviewable=eligible and W.services[row.service].group or nil})
     history[101] = nil
     if role == "Provider" then
         WyftDB.completed = WyftDB.completed + 1
@@ -236,7 +237,7 @@ end
 function W.resolve(q, done)
     for i, entry in ipairs(queue) do
         if entry == q then
-            if done then record("Provider", q.name, q.row) end
+            if done then record("Provider", q.name, q.row,q.accepted and not q.manual) end
             remove(i, done and "F" or "D")
             W.notice(q.name .. (done and " marked complete." or " removed from queue."))
             return
@@ -364,6 +365,13 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
         return
     end
     local kind, id, a, b, c, zone, spot, service, spec, extra = strsplit("|", text)
+    if kind=="Y" or kind=="YQ" then
+        if route=="CHANNEL" and W.channelID and (type(localID)~="number" or localID<=0 or localID==W.channelID)
+            or route=="WHISPER" and kind=="Y" then
+            W.reviews.receive(sender,route,kind,id,a,b,c,zone,spot)
+        end
+        return
+    end
     if route == "CHANNEL" then
         if not W.channelID or (type(localID) == "number" and localID > 0 and localID ~= W.channelID) then return end
         local old,k
@@ -469,10 +477,11 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     if (kind == "Q" or kind == "I") and a and a:match("^[1-8]$") then
         local ready = W.services[ride.row.service].group and "Invite requested" or "Ready to trade"
         local status = kind == "I" and ready or "Queue #" .. a
+        if kind=="I" then ride.accepted=true end
         if ride.status ~= status then W.notice(sender .. ": " .. status) end
         ride.status, ride.expires = status, now + 75
     elseif kind == "F" or kind == "D" then
-        if kind == "F" then record("Customer", sender, ride.row) end
+        if kind == "F" then record("Customer", sender, ride.row,ride.accepted) end
         W.ride = nil
         W.notice(kind == "F" and "Provider marked your booking complete." or "Request declined or listing changed.")
     end
@@ -488,6 +497,7 @@ local function connectScope()
         return
     end
     prefix,channel,faction=p,c,side
+    W.initReviews(send,key,sameRealm,me,prefix)
     W.scopeMissing=nil
     W.initOrders(send,key,token,identifier,valid,faction)
     W.dirty=true
@@ -495,6 +505,7 @@ end
 
 local function tick()
     local now = GetTime()
+    if prefix then W.reviews.tick() end
     if tradeRequest and tradeRequest.expires <= now then
         tradeRequest = nil
         W.notice("No recipes received. Ask the crafter to update Wyft and reopen their profession.")

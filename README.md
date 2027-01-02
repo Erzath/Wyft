@@ -51,7 +51,10 @@ and behavior on busy realms still need player testing.
 
 Browse six player cards or click **List view** to scroll ten cached rows at a time.
 Filter by meeting location or minimum profession skill. Right-click a listing
-to bookmark, rate or avoid the provider privately on this character.
+to bookmark, rate or avoid the provider privately on this character. Right-click
+queued customers for the same controls. Use **History → Review** after an
+invited, completed trip to publish or withdraw a separate public review.
+Scores are local samples of player reports, not verified payments or rankings.
 Hover over a listing for full service and profession details.
 Open **Options** or type `/wyft config` to choose Town board, Classic,
 Modern or Match UI. Match UI can pick up your active NaowhForever palette

@@ -30,3 +30,9 @@ public and self-reported. Verify the other player and the price before trading.
 Per-character `WyftDB` data includes saved prices, provider totals and up to
 100 completed bookings with character names, places, quoted prices and times.
 Wyft does not send this history to a Wyft server. Redact it before sharing logs.
+
+Explicitly published travel reviews share the author's character, subject,
+role, score, optional outcome and timestamp with the scoped marketplace.
+Online lookups disclose the subject and role. Clients attribute votes to the
+chat sender, but cannot independently verify bookings, accounts or payments.
+Private notes, private scores and avoids are never included in reviews.

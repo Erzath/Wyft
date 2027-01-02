@@ -207,6 +207,7 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                 GameTooltip:AddLine("View opens the profession. Fee excludes materials.")
             end
             GameTooltip:AddLine(W.money(item.fare) .. "   /   " .. item.waiting .. " waiting")
+            W.reviewTooltip(item.name,"seller")
             local pref = W.preference(item.name)
             if pref then
                 if pref.bookmark then GameTooltip:AddLine("Bookmarked") end
@@ -256,6 +257,8 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                 local name = item.name:match("^[^-]+") or item.name
                 local location = item.zone .. (item.spot~="" and " - " .. item.spot or "")
                 r.who = p and (classNames[p.class] .. "  /  lvl " .. p.level) or "Class and level unknown"
+                local reputation,_,reviews=W.reviews.summary(item.name,"seller")
+                local identity=reviews>0 and (reputation.."  "..(p and classNames[p.class] or "")) or r.who
                 if compact then
                     local extra = ""
                     if craft then
@@ -270,14 +273,14 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                     ink(r.serviceInfo,extra,true)
                     ink(r.landmark,item.spot,true)
                     ink(r.nameText,name)
-                    ink(r.identity,p and r.who or "",true)
+                    ink(r.identity,(p or reviews>0) and identity or "",true)
                 else
                     ink(r.nameText,name,false,"ffdf99")
-                    ink(r.identity,r.who,true,"f5ecdc")
+                    ink(r.identity,identity,true,"f5ecdc")
                     local tint = p and RAID_CLASS_COLORS and RAID_CLASS_COLORS[p.class]
                     if tint then r.rule:SetColorTexture(tint.r,tint.g,tint.b,0.9)
                     else r.rule:SetColorTexture(0.77,0.54,0.22,0.8) end
-                    sizeButton(r.book,craft and 108 or 10,130,craft and 92 or 190)
+                    sizeButton(r.book,108,130,92)
                 end
                 fitName(r.nameText)
                 if not options.noIcons then portrait(r,p,icons[item.service] or "INV_Scroll_03",compact) end
@@ -286,7 +289,8 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                 ink(r.fare,W.money(item.fare))
                 ink(r.waiting,compact and tostring(item.waiting) or
                     (item.waiting==0 and "No queue" or item.waiting .. " waiting"),true)
-                r.view:SetShown(craft)
+                r.view:Show()
+                style.caption(r.view,craft and "View" or (compact and "Tell" or "Whisper"))
                 style.caption(r.book,craft and "Whisper" or "Book")
                 r.book:SetEnabled(not W.bookingBlock(item))
             end
