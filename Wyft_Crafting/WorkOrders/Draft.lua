@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 local caption = W.style.caption
 local durations = {15,30,60}
 local supplies = {"Buyer supplies","Crafter supplies","Discuss materials"}

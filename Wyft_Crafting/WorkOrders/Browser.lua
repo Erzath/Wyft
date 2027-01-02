@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 local caption = W.style.caption
 local fields = {"prof","kind","slot","material"}
 local defaults = {"All professions","All types","All slots","All materials"}

@@ -1,0 +1,11 @@
+## Interface: 16001, 16002
+## Title: Wyft - Trade Services
+## Notes: Adds Mage food and water and Rogue lockpicking to Wyft.
+## Version: 0.21.0
+## Dependencies: Wyft
+## X-License: GPL-3.0-only
+## Author: Wyft Contributors
+## Category: Social
+## IconTexture: Interface\Icons\INV_Misc_Food_73CinnamonRoll
+
+Services.lua

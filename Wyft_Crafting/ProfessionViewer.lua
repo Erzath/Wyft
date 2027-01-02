@@ -1,4 +1,6 @@
-local _,W=...
+local _,module=...
+local W=module.core
+if not W then return end
 local style=W.style
 
 -- Resolve links locally. No chat markup or recipe names come from the provider.

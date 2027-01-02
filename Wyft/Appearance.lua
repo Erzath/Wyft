@@ -184,17 +184,19 @@ local function paint(b)
     local enabled = b:IsEnabled()
     local active = b.wyftSelected and not enabled
     local hover = enabled and b:IsMouseOver()
-    if active or hover then
+    local primary=b.wyftPrimary and enabled
+    if active or hover or primary then
         local r,g,blue = rgb(accent)
         face.edge:SetColorTexture(r,g,blue)
-        local tint = active and 0.26 or 0.16
+        local tint = primary and (hover and 0.42 or 0.28) or active and 0.26 or 0.16
         face.bg:SetColorTexture(0.06+r*tint,0.07+g*tint,0.08+blue*tint)
     else
         face.edge:SetColorTexture(0.035,0.04,0.05)
         if match then face.bg:SetColorTexture(rgb(hex(profile.line,"29292b")))
         else face.bg:SetColorTexture(0.14,0.20,0.27) end
     end
-    if active or hover then face.text:SetTextColor(rgb(accent))
+    if primary then face.text:SetTextColor(1,1,1)
+    elseif active or hover then face.text:SetTextColor(rgb(accent))
     elseif enabled then face.text:SetTextColor(rgb(style.fg))
     else face.text:SetTextColor(0.58,0.62,0.66) end
 end

@@ -1,5 +1,7 @@
 -- Generated for Forever 1.60.1.71619. See Credits.txt for provenance and licenses.
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 function W.loadRecipes()
     if W.recipes then return end
     W.recipes = {

@@ -1,0 +1,19 @@
+## Interface: 16001, 16002
+## Title: Wyft - Crafting & Work Orders
+## Notes: Adds profession listings, learned recipes and customer crafting orders to Wyft.
+## Version: 0.21.0
+## Dependencies: Wyft
+## X-License: GPL-3.0-only
+## Author: Wyft Contributors
+## Category: Professions
+## IconTexture: Interface\Icons\Trade_BlackSmithing
+
+Module.lua
+Crafting.lua
+WorkOrders/Data.lua
+WorkOrders/Catalog.lua
+WorkOrders/Draft.lua
+WorkOrders/Orders.lua
+WorkOrders/Board.lua
+WorkOrders/Browser.lua
+ProfessionViewer.lua

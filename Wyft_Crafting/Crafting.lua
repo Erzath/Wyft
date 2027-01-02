@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 
 -- Stable, one-byte profession keys keep public advertisements small.
 W.professionOrder = "abcefglmt"
@@ -96,9 +98,6 @@ function W.captureLink(link)
         book.link = payload
         WyftDB.books[code] = book
         W.dirty = true
-        if W.activeOffers.craft and W.activeOffers.craft.spec:find(code,1,true) then
-            W.sendTradeLink(code)
-        end
     end
     return code
 end

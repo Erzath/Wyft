@@ -182,6 +182,7 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
         r.waiting = label(r,0,0,90,"GameFontHighlightSmall")
         r.book = button(r,0,0,90,"Book",function() action(r,2) end)
         r.view = button(r,0,0,90,"View",function() action(r,1) end)
+        r.book.wyftPrimary=true
         local function remember() r.pressed=r.item end
         r.book:SetScript("OnMouseDown",remember)
         r.view:SetScript("OnMouseDown",remember)
@@ -275,8 +276,8 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                     ink(r.nameText,name)
                     ink(r.identity,(p or reviews>0) and identity or "",true)
                 else
-                    ink(r.nameText,name,false,"ffdf99")
-                    ink(r.identity,identity,true,"f5ecdc")
+                    ink(r.nameText,name,false,style.flat and style.fg or "ffdf99")
+                    ink(r.identity,identity,true,style.flat and style.muted or "f5ecdc")
                     local tint = p and RAID_CLASS_COLORS and RAID_CLASS_COLORS[p.class]
                     if tint then r.rule:SetColorTexture(tint.r,tint.g,tint.b,0.9)
                     else r.rule:SetColorTexture(0.77,0.54,0.22,0.8) end
@@ -284,9 +285,13 @@ function W.makeListings(parent,label,button,ink,action,icons,openLocation,scroll
                 end
                 fitName(r.nameText)
                 if not options.noIcons then portrait(r,p,icons[item.service] or "INV_Scroll_03",compact) end
+                if not compact and item.service=="summon" then
+                    service,location=item.spot~="" and item.spot or item.zone,
+                        item.spot~="" and "Summon  /  "..item.zone or "Warlock summon"
+                end
                 ink(r.service,service)
                 ink(r.location,location,true)
-                ink(r.fare,W.money(item.fare))
+                ink(r.fare,W.money(item.fare),false,style.flat and style.accent or nil)
                 ink(r.waiting,compact and tostring(item.waiting) or
                     (item.waiting==0 and "No queue" or item.waiting .. " waiting"),true)
                 r.view:Show()

@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002
-## Title: Wyft
-## Notes: Post crafting orders or find crafters, summons, Mage food, water and portals, and Rogue lockpicking. Type /wyft.
-## Version: 0.20.0
+## Title: Wyft - Summons & Portals
+## Notes: Find or offer Warlock summons and Mage portals. Type /wyft.
+## Version: 0.21.0
 ## OptionalDeps: LibSharedMedia-3.0, NaowhUI_Media, NaowhForever
 ## X-Curse-Project-ID: 1917804
 ## X-License: GPL-3.0-only
@@ -12,16 +12,8 @@
 
 Market.lua
 Reviews.lua
-Crafting.lua
 Locations.lua
 Network.lua
 Appearance.lua
 Listings.lua
-WorkOrders/Data.lua
-WorkOrders/Catalog.lua
-WorkOrders/Draft.lua
-WorkOrders/Orders.lua
-WorkOrders/Board.lua
-WorkOrders/Browser.lua
-ProfessionViewer.lua
 Window.lua

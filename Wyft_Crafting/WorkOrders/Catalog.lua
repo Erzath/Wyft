@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 local catalog
 
 -- Representative Forever file IDs. A zero DB2 icon is truthy in Lua.

@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 local O = {available={}}
 W.orders = O
 
@@ -17,6 +19,7 @@ local function changed(message)
 end
 
 local function inviteBuyer(name)
+    if WyftDB.display.manualOrders then return "Invite manually: /invite "..name end
     if (UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) then
         return name.." is already in your group."
     end

@@ -1,6 +1,6 @@
 local _, W = ...
 local metadata=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-W.version=(metadata and metadata("Wyft","Version")) or "0.20.0"
+W.version=(metadata and metadata("Wyft","Version")) or "0.21.0"
 local style = W.style
 local win, panel, page, rows, results = nil, "Ride", 1, {}, {}
 local tabs, controls = {}, {}
@@ -8,7 +8,6 @@ local search, maximum, order, price, toggle
 local locationMenu, meeting, meetingZone, landmark = nil, nil, nil, ""
 local locationFilter, browseZone, browseSpot, localZone, craftSkill
 local categories, filter, offering, spec, skill = {}, nil, nil, nil, nil
-local presets = {food="20", water="20", combo="20"}
 local network, summary, detail, feedback, previous, following, counter, cancel
 local options, settings, launcher, board, classic, empty, layoutRow
 local picker, nativeClose, flatClose
@@ -157,7 +156,7 @@ end
 
 local function applyOptions()
     style.apply(options)
-    W.viewer:paint()
+    if W.viewer then W.viewer:paint() end
     board:SetShown(not style.flat and options.theme ~= "classic")
     classic:SetShown(options.theme == "classic")
     nativeClose:SetShown(not style.flat)
@@ -184,7 +183,7 @@ local function makeSettings()
         themes[id] = b
     end
     button(f, 511, 79, 155, "Restore defaults", function()
-        options = {}
+        options = {theme="modern"}
         WyftDB.display = options
         WyftDB.hideMinimap, WyftDB.minimapAngle = nil, nil
         applyOptions()
@@ -267,7 +266,14 @@ local function makeSettings()
         f:refresh()
     end)
     local test = button(f,566,alertY,80,"Test",function() W.customerAlert(false,true) end)
-    button(f, 23, 563, 210, "Listing appearance", function() design:open() end)
+    button(f, 23, 563, 158, "Listing appearance", function() design:open() end)
+    local invites
+    if W.orders then
+        invites=button(f,186,563,172,"",function()
+            options.manualOrders=not options.manualOrders
+            f:refresh()
+        end)
+    end
     button(f, 363, 563, 145, "Center window", function()
         options.x, options.y = nil, nil
         placeWindow()
@@ -276,6 +282,7 @@ local function makeSettings()
         if launcher then launcher("reset"); reset() end
     end)
     function f:refresh()
+        if invites then style.caption(invites,options.manualOrders and "Orders: invite manually" or "Orders: auto invite") end
         for id,b in pairs(themes) do b:SetEnabled(id ~= (options.theme or "town")) end
         style.caption(family, style.fontName(options.font))
         local delta = options.fontDelta or 0
@@ -535,7 +542,7 @@ local function makeLocationMenu()
     function menu:open()
         if self:IsShown() then close(); return end
         search:ClearFocus()
-        craftSkill:ClearFocus()
+        if craftSkill then craftSkill:ClearFocus() end
         spec:ClearFocus()
         price:ClearFocus()
         draw(1)
@@ -899,7 +906,7 @@ local function makeProviderMenu()
         finish:SetShown(role=="buyer" and entry.row~=nil and entry.row.fare>0)
         style.caption(stars,score==0 and "Choose score" or "Public: "..score.."/5")
         style.caption(outcome,R.outcomes[role][reason])
-        post:SetEnabled(score>0 and R.publish~=nil)
+        post:SetEnabled(score>0 and R.eligible and R.eligible(name,role) or false)
         local v=R.mine and R.mine(name,role)
         local active=v and v.stars>0
         withdraw:SetEnabled(not not active)
@@ -910,11 +917,11 @@ local function makeProviderMenu()
         GameTooltip:Hide()
         locationMenu:Hide()
         serviceMenu:Hide()
-        professionMenu:Hide()
+        if professionMenu then professionMenu:Hide() end
         name,entry,score,reason=item.name,item,0,1
         role=(item.row or item.role=="Provider") and "buyer" or "seller"
         note:SetText((W.preference(name) or {}).note or "")
-        status:SetText("Player reports only. Wyft cannot verify payment. Public reviews require a completed trip.")
+        status:SetText(R.eligible and R.eligible(name,role) and "Player reports only. Wyft cannot verify payment." or "Publishing requires an invited, completed trip within 30 days.")
         self:Show()
         self:update()
     end
@@ -925,7 +932,7 @@ local function show(tab)
     providerMenu:Hide()
     W.cancelTradeLink()
     serviceMenu:Hide()
-    professionMenu:Hide()
+    if professionMenu then professionMenu:Hide() end
     locationMenu:Hide()
     picker:Hide()
     design:Hide()
@@ -951,7 +958,7 @@ local function show(tab)
         end
     end
     sidebar:SetShown(browsing)
-    if panel=="Orders" then orders:open() else orders:Hide() end
+    if panel=="Orders" then orders:open() elseif orders then orders:Hide() end
     reset()
     if panel ~= "Settings" then W.connect() end
 end
@@ -972,7 +979,7 @@ end
 
 local function scrollList(delta)
     if panel~="Ride" or not options.listView or providerMenu:IsShown() or locationMenu:IsShown()
-       or serviceMenu:IsShown() or professionMenu:IsShown() then return end
+       or serviceMenu:IsShown() or (professionMenu and professionMenu:IsShown()) then return end
     GameTooltip:Hide()
     drawList(listOffset+delta,true)
 end
@@ -1151,7 +1158,7 @@ local function refreshOffer(d, ride)
         detail:SetText("Finish or cancel your booking on Browse first.")
     elseif not info then
         summary:SetText("Choose a service above to create a listing.")
-        detail:SetText("Any class can list crafting professions. Class services are shown when available.")
+        detail:SetText(next(offerButtons) and "Choose a service to set your meeting point and price." or "Only Warlocks and Mages can offer transportation.")
     elseif crafting and published == "" then
         summary:SetText("Select a profession below to enable Post Crafting.")
         detail:SetText("Open your own profession and wait for the saved recipe count.")
@@ -1196,14 +1203,18 @@ function W.refresh(paging)
     refineLabel:SetText(browsingCrafts and "Profession" or filter == "travel" and "Portal to" or "Service")
     style.caption(refine,browsingCrafts and (W.professions[profession] or "All professions")
         or destination or filter == "travel" and "All cities" or (serviceFilter and W.services[serviceFilter].name or "Any service"))
-    listCraft:SetShown(browsingCrafts and not ride)
-    style.caption(listCraft,d and "Manage listing" or "List professions")
+    if listCraft then
+        listCraft:SetShown(browsingCrafts and not ride)
+        style.caption(listCraft,d and "Manage listing" or "List professions")
+    end
     style.caption(locationFilter,browseZone and ((localZone and "My zone: " or "") .. (browseSpot or browseZone)) or "Any location")
     local preparing = panel == "Drive" and offering == "craft" and not d and not ride
     local settingUp = preparing and (#W.queue == 0 or not showQueue)
-    queueToggle:SetShown(preparing and #W.queue > 0)
-    style.caption(queueToggle,settingUp and ("Queue (" .. #W.queue .. ")") or "Professions")
-    craftSetup:SetShown(settingUp)
+    if craftSetup then
+        queueToggle:SetShown(preparing and #W.queue > 0)
+        style.caption(queueToggle,settingUp and ("Queue (" .. #W.queue .. ")") or "Professions")
+        craftSetup:SetShown(settingUp)
+    end
     if settingUp then craftSetup:update() end
     if panel == "Ride" or panel=="Orders" then
         local selected = panel=="Orders" and "orders" or filter or "all"
@@ -1215,8 +1226,10 @@ function W.refresh(paging)
     end
     skill:SetShown(panel == "Ride" and filter == "lock")
     skill.hint:SetShown(panel == "Ride" and filter == "lock")
-    craftSkill:SetShown(browsingCrafts)
-    craftSkill.hint:SetShown(browsingCrafts)
+    if craftSkill then
+        craftSkill:SetShown(browsingCrafts)
+        craftSkill.hint:SetShown(browsingCrafts)
+    end
     cancel:SetShown(panel == "Ride" and ride ~= nil)
     local configuring = panel == "Settings"
     viewToggle:SetShown(panel == "Ride")
@@ -1241,7 +1254,7 @@ function W.refresh(paging)
         local minimum = filter == "lock" and skill:GetText() or browsingCrafts and craftSkill:GetText() or ""
         local validSkill = minimum == "" or minimum:match("^%d+$")
         if not paging then results = W.search(search:GetText(), validSkill and limit or -1, options.fastest, serviceFilter or filter, tonumber(minimum), profession, destination,browseZone,browseSpot,providerMode) end
-        local message = #results .. " matches   /   Exact ties shuffled"
+        local message = #results .. (#results==1 and " available service" or " available services")
         if not validSkill then message = "Enter a numeric minimum skill."
         elseif not limit then message = "Enter a valid maximum, e.g. 1.50."
         elseif #results == 0 then message = "No matches yet. New listings appear automatically." end
@@ -1254,7 +1267,7 @@ function W.refresh(paging)
             or filter == "travel" and "Choose a portal destination. Location filters where you meet the Mage."
             or filter == "summon" and "Search or pick the location where you want a Warlock to summon you."
             or filter == "supplies" and "Choose food, water or both. The price covers the entire bundle."
-            or "Price covers the listed service or bundle. Meet and pay the provider in game.")
+            or "Whisper to ask a question, or book a place in the queue. Pay the provider in game.")
     elseif panel == "Drive" then
         results = settingUp and {} or W.queue
         refreshOffer(d,ride)
@@ -1313,11 +1326,11 @@ local function choose(id)
     if id=="orders" then return show("Orders") end
     providerMenu:Hide()
     serviceMenu:Hide()
-    professionMenu:Hide()
+    if professionMenu then professionMenu:Hide() end
     locationMenu:Hide()
     filter,serviceFilter,destination = id,nil,nil
     skill:ClearFocus()
-    craftSkill:ClearFocus()
+    if craftSkill then craftSkill:ClearFocus() end
     if panel=="Orders" then return show("Ride") end
     reset()
 end
@@ -1331,8 +1344,11 @@ local function chooseOffer(id)
     spec:ClearFocus()
     spec.hint:SetText(W.services[id].hint or "")
     local d = W.activeOffers[id]
-    if d then meetingZone,landmark = d.zone,d.spot end
-    spec:SetText(d and d.spec or presets[id] or "")
+    local saved=WyftDB.lastOffers[id]
+    if d then meetingZone,landmark = d.zone,d.spot
+    elseif saved and saved.origin==GetRealZoneText() then meetingZone,landmark=saved.zone,saved.spot
+    else meetingZone,landmark=nil,"" end
+    spec:SetText(d and d.spec or (id~="craft" and saved and saved.spec) or W.services[id].preset or "")
     price:SetText(WyftDB.prices[id] or "1")
     reset()
     if id=="craft" and not d then
@@ -1402,7 +1418,7 @@ local function minimapButton()
 end
 
 local function makeWindow()
-    WyftDB.display = WyftDB.display or {}
+    WyftDB.display = WyftDB.display or {theme="modern"}
     options = WyftDB.display
     if options.classic then options.theme = "classic" end
     options.classic = nil
@@ -1449,7 +1465,7 @@ local function makeWindow()
     classic:SetBackdrop(style.classicBackdrop)
     local title = label(win, 155, 14, 380, "GameFontNormalLarge")
     title:SetJustifyH("CENTER")
-    title:SetText("Wyft Service Board   v"..W.version)
+    title:SetText((#W.sections==3 and "Wyft   /   Summons & Portals" or "Wyft   /   Service Board").."   v"..W.version)
     network = label(win, 490, 52, 170)
     network:SetJustifyH("RIGHT")
     nativeClose = CreateFrame("Button", nil, win, "UIPanelCloseButton")
@@ -1463,18 +1479,12 @@ local function makeWindow()
 end
 
 local function makeSidebar()
-    local sections = {
-        {"all","All","INV_Scroll_03"}, {"summon","Summons",icons.summon},
-        {"travel","Travel",icons.portal},
-        {"supplies","Food & Water",icons.combo}, {"lock","Lockpicking",icons.lock},
-        {"craft","Crafting",icons.craft},
-        {"orders","Work Orders","INV_Scroll_05"},
-    }
+    local sections = W.sections
     sidebar = CreateFrame("Frame",nil,win,"BackdropTemplate")
     sidebar:SetPoint("TOPRIGHT",win,"TOPLEFT",0,-46)
     style.sidebar(sidebar,sidebarWidth,#sections)
     local heading = label(sidebar,21,17,145,"GameFontNormalSmall")
-    heading:SetText("SERVICES")
+    heading:SetText(#sections==3 and "TRANSPORTATION" or "SERVICES")
     for i,tab in ipairs(sections) do
         local id = tab[1]
         local value = id ~= "all" and id or nil
@@ -1529,7 +1539,12 @@ local function makeControls()
             offerX = offerX + 103
         end
     end
-    local function openLocation() providerMenu:Hide(); serviceMenu:Hide(); professionMenu:Hide(); locationMenu:open() end
+    local function openLocation()
+        providerMenu:Hide()
+        serviceMenu:Hide()
+        if professionMenu then professionMenu:Hide() end
+        locationMenu:open()
+    end
     local modes = {["All providers"]="Bookmarks",Bookmarks="Rated 4+",["Rated 4+"]="Avoided"}
     providerFilter = button(win,202,79,149,"All providers",function(self)
         providerMenu:Hide()
@@ -1552,12 +1567,15 @@ local function makeControls()
         providerMenu:Hide()
         if filter == "craft" then professionMenu:open() else serviceMenu:open() end
     end)
-    listCraft = button(win,518,162,152,"List professions",function()
-        show("Drive")
-        chooseOffer("craft")
-    end)
+    if W.services.craft then
+        listCraft = button(win,518,162,152,"List professions",function()
+            show("Drive")
+            chooseOffer("craft")
+        end)
+        craftSkill = input(330,68,"Min. skill",3,"",reset)
+        queueToggle = button(win,178,135,145,"Queue",function() showQueue = not showQueue; reset() end)
+    end
     skill = input(220, 100, "Min. skill", 3, "", reset)
-    craftSkill = input(330,68,"Min. skill",3,"",reset)
     maximum = input(401,77,"Max gold",8,"",reset)
     order = button(win, 482, 135, 188, "Lowest price first", function(self)
         options.fastest = not options.fastest
@@ -1574,21 +1592,21 @@ local function makeControls()
     portalLabel = label(win,178,119,145,"GameFontNormalSmall")
     portalLabel:SetText("Destination city")
     portalButton = button(win,178,135,145,"Choose city",function() serviceMenu:open() end)
-    queueToggle = button(win,178,135,145,"Queue",function() showQueue = not showQueue; reset() end)
     price = input(332, 134, "Total gold (0 = free)", 8, "", preview)
     toggle = button(win, 482, 135, 188, "Choose service", function()
         if locationMenu:IsShown() then return W.notice("Choose a location or cancel the picker first.") end
         if W.activeOffers[offering] then W.stop(offering) else W.start(landmark, price:GetText(), offering, spec:GetText(), meetingZone) end
         W.refresh()
     end)
+    toggle.wyftPrimary=true
     controls = {Ride={sidebar,categoryTitle,providerFilter,search,locationFilter,maximum,order,skill,craftSkill}, Drive={meeting,meeting.title,price,toggle,spec,offerLabel,portalButton,portalLabel}}
     for _,b in pairs(offerButtons) do table.insert(controls.Drive,b) end
 end
 
 local function makePanels()
-    W.viewer=W.makeViewer(win,label,button,input,ink,fill)
+    if W.makeViewer then W.viewer=W.makeViewer(win,label,button,input,ink,fill) end
     settings = makeSettings()
-    orders = W.makeOrders(win,label,button,input,ink,fill,function(r)
+    orders = W.makeOrders and W.makeOrders(win,label,button,input,ink,fill,function(r)
         profession,providerMode = r.prof,nil
         style.caption(providerFilter,"All providers")
         search:SetText("")
@@ -1600,9 +1618,9 @@ local function makePanels()
     picker = makePicker()
     locationMenu = makeLocationMenu()
     serviceMenu = makeServiceMenu()
-    professionMenu = makeProfessionMenu()
+    if W.services.craft then professionMenu = makeProfessionMenu() end
     providerMenu = makeProviderMenu()
-    craftSetup = makeCraftSetup()
+    if W.services.craft then craftSetup = makeCraftSetup() end
 end
 
 function W.init()
@@ -1643,6 +1661,8 @@ function W.init()
         if cmd == "minimap" then
             if launcher then launcher(arg == "" and "show" or arg:lower()); reset() end
         elseif cmd == "config" or cmd == "options" then show("Settings")
+        elseif not orders and (cmd=="orders" or cmd=="link" or cmd=="craft") then
+            W.notice("This command requires Wyft - Crafting & Work Orders.")
         elseif cmd == "orders" then show("Orders")
         elseif cmd == "link" then
             if arg~="" then W.captureLink(arg) end
@@ -1653,6 +1673,12 @@ function W.init()
         elseif cmd == "craft" then
             show("Drive")
             chooseOffer("craft")
+        elseif cmd=="buyer" or cmd=="seller" then
+            if #arg>100 or not arg:match("^[%a\128-\255][%a\128-\255%-%s]*$") or arg:find("%c") then
+                return W.notice("Use /wyft "..cmd.." Name")
+            end
+            show("History")
+            providerMenu:open({name=arg,role=cmd=="buyer" and "Provider" or "Customer"})
         elseif cmd == "unavoid" then
             if W.avoided(arg) then
                 W.setPreference(arg,"avoid",nil)

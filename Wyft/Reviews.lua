@@ -93,6 +93,13 @@ function W.initReviews(send,key,sameRealm,me,scope)
     local function allowed(name)
         return name and #name<=100 and name:match("^[%a\128-\255][%a\128-\255%-%s]*$") and not name:find("%c") and sameRealm(name)
     end
+    function R.eligible(name,role)
+        for _,row in ipairs(WyftDB.history) do
+            if row.reviewable and key(row.name)==key(name) and row.at>time()-lifetime
+                and (row.role=="Provider" and "buyer" or "seller")==role then return true end
+        end
+        return false
+    end
     function R.publish(name,role,stars,reason)
         if not allowed(name) or key(name)==me or not outcomes[role] or not outcomes[role][reason]
             or stars<0 or stars>5 or stars%1~=0 then return end
@@ -100,13 +107,8 @@ function W.initReviews(send,key,sameRealm,me,scope)
         if stars==0 then
             if not old or old.stars==0 then return end
             reason=1
-        else
-            local eligible
-            for _,row in ipairs(WyftDB.history) do
-                if row.reviewable and key(row.name)==key(name) and row.at>time()-lifetime
-                    and (row.role=="Provider" and "buyer" or "seller")==role then eligible=true;break end
-            end
-            if not eligible then return false,"Complete a Wyft travel booking with an invite first." end
+        elseif not R.eligible(name,role) then
+            return false,"Complete a Wyft travel booking with an invite first."
         end
         local at=clock()
         if old and at<=old.at then return false,"Wait a second before updating your review." end

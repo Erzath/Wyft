@@ -146,10 +146,15 @@ local function client(name, class, saved, fonts, profile, faction, rules)
         end}
     }, {__index=_G})
     env.C_AddOns={GetAddOnMetadata=function() return rules.version or w.tocVersion end}
-    for file in io.lines("Wyft/Wyft.toc") do
-        w.tocVersion=w.tocVersion or file:match("^## Version: (.+)$")
-        if file:match("%.lua$") then setfenv(assert(loadfile("Wyft/" .. file)),env)("Wyft",w) end
+    local function loadAddon(name,private)
+        for file in io.lines(name.."/"..name..".toc") do
+            w.tocVersion=w.tocVersion or file:match("^## Version: (.+)$")
+            if file:match("%.lua$") then setfenv(assert(loadfile(name.."/"..file)),env)(name,private) end
+        end
     end
+    loadAddon("Wyft",w)
+    if not rules.noCraft then loadAddon("Wyft_Crafting",{}) end
+    if not rules.noTrade then loadAddon("Wyft_TradeServices",{}) end
     w.event = objects[1].scripts.OnEvent
     w.event(nil,"PLAYER_LOGIN")
     w.open, w.db = env.SlashCmdList.WYFT, env.WyftDB
@@ -213,6 +218,54 @@ local function deliver()
         end
     end
     for _,w in pairs(clients) do w.refresh() end
+end
+
+-- Install with no optional TOCs, either one, and both (reverse load order).
+do
+    local saved={prices={summon="3"},completed=1,total=100,history={{name="Old",role="Customer",service="craft",place="Tailoring",fare=100,at=os.time()}},
+        books={t={listed=true}},orderHistory={{spell=2963}},providers={}}
+    local core=client("Core","WARLOCK",saved,nil,nil,nil,{noCraft=true,noTrade=true})
+    local trades=client("Trade","MAGE",nil,nil,nil,nil,{noCraft=true})
+    local crafts=client("Craft","MAGE",nil,nil,nil,nil,{noTrade=true})
+    local full=client("Both","ROGUE")
+    assert(#core.sections==3 and #trades.sections==5 and #crafts.sections==5 and #full.sections==7)
+    assert(full.sections[4][1]=="supplies" and full.sections[7][1]=="orders")
+    assert(not core.orders and not core.recipes and not core.viewer and not core.loadRecipes)
+    assert(not pcall(core.click,"Work Orders") and not pcall(core.click,"Food & Water"))
+    assert(not pcall(trades.click,"Crafting") and not pcall(crafts.click,"Lockpicking"))
+    core.open("orders")
+    assert(core.message:find("requires") and saved.books.t.listed and saved.orderHistory[1].spell==2963)
+    core.open("history")
+    core.click("Review")
+    core.click("Close")
+    core.open("offer")
+    core.click("Summon")
+    core.click("Post Summon")
+    trades.start("","1","food","20")
+    deliver()
+    assert(#core.search("",1000)==0 and #crafts.search("",1000)==1 and #full.search("",1000)==2)
+    core.event(nil,"CHAT_MSG_ADDON",core.prefix,"JO|Alliance|1-1|2963|1|100|1|600|Town|","CHANNEL","Other",nil,nil,4)
+    core.tick()
+    assert(not core.orders and not core.recipes)
+    crafts.open("config")
+    crafts.click("Orders: auto invite")
+    assert(crafts.db.display.manualOrders)
+    crafts.open("browse")
+    crafts.click("Summons")
+    crafts.click("Book")
+    deliver()
+    core.click("Invite")
+    deliver()
+    core.click("Done")
+    deliver()
+    assert(crafts.db.history[1].reviewable and saved.history[1].fare==300)
+    core.open("buyer Craft")
+    core.click("Avoid")
+    core.click("Close")
+    crafts.click("Book")
+    deliver()
+    assert(not crafts.ride and not next(core.queue))
+    for _,name in ipairs({"Core","Trade","Craft","Both"}) do clients[name]=nil end
 end
 
 do
@@ -429,6 +482,15 @@ do
     assert(buyer.db.orderHistory[1].status=="Completed" and buyer.db.orderHistory[1].peer=="Two")
     assert(two.db.orderHistory[1].role=="Crafter" and one.db.orderHistory[1].status=="Released")
     assert(not buyer.db.orderHistory[1].note and not next(enemy.db.orderHistory))
+    two.grouped=nil
+    two.db.display.manualOrders=true
+    buyer.orders.post(buyer.db.orderDraft)
+    deliver()
+    two.orders.claim(two.orders.available["buyer-realm"])
+    deliver()
+    assert(not two.invited and two.message:find("/invite Buyer"))
+    buyer.orders.cancel()
+    deliver()
     buyer.click("Order log")
     buyer.click("Place Order")
     buyer.click("Resume draft")
@@ -615,9 +677,15 @@ do
     deliver()
     assert(late.reviews.summary("Second","buyer")=="4.0/5 (1)")
     now=now+1
+    driver.open("buyer Second")
     driver.click("Withdraw review")
     deliver()
     assert(late.reviews.summary("Second","buyer")=="No reviews")
+    local previousTime=now
+    now=now+31*86400
+    late.reviews.tick()
+    assert(late.reviews.summary("Warlock","seller")=="No reviews")
+    now=previousTime
     clients.Late=nil
     driver.click("Close")
     driver.open("offer")
@@ -729,11 +797,11 @@ a.click("Post Portal")
 b.open("browse")
 deliver()
 assert(#b.search("Stormwind",100,false,"portal")==1 and #b.search("Tanaris",100,false,"portal")==1)
-b.click("Travel")
+b.click("Portals")
 assert(#b.search("",100,false,"travel")==1 and #b.search("",100,false,"supplies")==0)
 b.click("Summons")
 assert(not pcall(b.click,"Book"))
-b.click("Travel")
+b.click("Portals")
 b.click("All cities")
 b.click("Ironforge")
 assert(not pcall(b.click,"Book"), "destination must match even when the meeting place matches")
@@ -783,7 +851,7 @@ for _,row in pairs(a.offers) do assert(row.name~="Outside") end
 local ledger = {history={}, prices={food="1.25"}, total=125, completed=1}
 local custom = client("Custom","MAGE",ledger)
 assert(not pcall(custom.click,"All"))
-custom.click("Travel")
+custom.click("Portals")
 custom.click("History")
 assert(not pcall(custom.click,"Food & Water"))
 custom.click("Browse")
@@ -945,7 +1013,7 @@ local fallback = client("Styles","MAGE",ui.db)
 assert(fallback.style.flat and fallback.style.fontName(ui.db.display.font)=="Unavailable - Game UI")
 fallback.open("options")
 fallback.click("Restore defaults")
-assert(not fallback.style.flat and not fallback.db.display.font)
+assert(fallback.style.flat and not fallback.db.display.font)
 local profile = {THEME={accent={r=1,g=0.5,b=0}},UIFontPath=function() return "Personal.ttf" end}
 local matched=client("Profile","WARLOCK",nil,media,profile)
 matched.open("config")
@@ -982,6 +1050,7 @@ assert(tailor.message=="Saved Tailoring: 1 recipe")
 tailor.click("Continue")
 tailor.click("Tailoring - Saved: 1")
 tailor.click("Post Crafting")
+for _,packet in ipairs(packets) do assert(not packet[2]:find("trade:",1,true)) end
 deliver()
 assert(tailor.activeOffers.craft.spec=="t")
 patron.click("Crafting")
@@ -991,7 +1060,7 @@ assert(not pcall(patron.click,"View"))
 patron.click("Alchemy")
 patron.click("Tailoring")
 local listing = patron.search("",100,false,"craft",nil,"t")[1]
-assert(listing.links.t == link)
+assert(listing.spec=="t" and not listing.links)
 patron.event(nil,"CHAT_MSG_ADDON",patron.prefix,"M|"..listing.token.."|WARRIOR|57|-|t36/300|Human|2","CHANNEL","Stitch",nil,nil,4)
 patron.refresh()
 for _,toggle in ipairs({"List view","Card view"}) do
@@ -1012,7 +1081,7 @@ end
 fakeLink("item:123")
 fakeLink(link:gsub("12180","900"),"Player-1234-00000000")
 fakeLink(link:gsub(":197$",":333"))
-assert(listing.links.t==link and not listing.links.e)
+assert(not listing.links)
 patron.click("Whisper")
 assert(patron.nativeTell=="Stitch" and not pcall(patron.click,"Recipes"))
 -- Even a saved native-only preference must request the book immediately.
@@ -1037,7 +1106,6 @@ patron.shift=false
 patron.click("Link to Crafter")
 assert(patron.to=="Stitch" and patron.inserted=="|Hitem:2996|h[Bolt]|h" and patron.draft==patron.inserted.." ")
 patron.viewer:Hide()
-listing.links=nil
 patron.click("View")
 deliver()
 assert(not patron.opened and patron.viewer:IsShown())
@@ -1098,7 +1166,7 @@ deliver()
 local function find(service)
     return customer.search("Tanaris",500,false,service)[1]
 end
-assert(find("craft").links.g==engLink and find("craft").fare==225 and find("lock").fare==100)
+assert(find("craft").spec=="g" and find("craft").fare==225 and find("lock").fare==100)
 customer.click("Lockpicking")
 assert(customer.visibleListings()[1].nameText:GetUnboundedStringWidth()<=145)
 customer.click("List view")
@@ -1115,7 +1183,7 @@ assert(find("craft").waiting==2 and find("lock").waiting==2)
 engineer.click("Lockpicking")
 engineer.click("Close listing")
 deliver()
-assert(not find("lock") and find("craft").links.g==engLink and #engineer.queue==2)
+assert(not find("lock") and find("craft").spec=="g" and #engineer.queue==2)
 engineer.click("Done")
 deliver()
 assert(not customer.ride and engineer.db.total==100)

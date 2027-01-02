@@ -11,16 +11,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Simulate riders and drivers
         run: lua5.1 tests/wyft.lua
-      - name: Package addon
+      - name: Package core and independent modules
         run: |
           cmp docs/backdrop.html Wyft/Artwork/backdrop.html
-          mkdir build
-          cp -r Wyft build/
-          cp LICENSE SECURITY.md build/Wyft/
+          python3 .github/package.py
       - uses: actions/upload-artifact@v4
         with:
           name: Wyft
-          path: build/
+          path: build/*.zip
           if-no-files-found: error
 
   release:
@@ -31,6 +29,7 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
+      packages: ${{ steps.publish.outputs.packages }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,7 +46,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^## Version: //p' build/Wyft/Wyft.toc)
+          version=$(sed -n 's/^## Version: //p' Wyft/Wyft.toc)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "main requires a stable X.Y.Z version"; exit 1; }
           tag="v$version"
           if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- Wyft/Wyft.toc || git show-ref --verify --quiet "refs/tags/$tag"; then
@@ -55,19 +54,32 @@ jobs:
             exit 0
           fi
           previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 "$GITHUB_SHA^")
-          git log --reverse --format='- %s' "$previous..$GITHUB_SHA" -- Wyft/ > notes.md
+          echo 'Install **Wyft** first. To keep crafting, orders or trade services, also install the corresponding optional ZIP(s). Replace the old addon folder; retain your WTF data.' > notes.md
+          echo >> notes.md
+          git log --reverse --format='- %s' "$previous..$GITHUB_SHA" -- Wyft/ Wyft_Crafting/ Wyft_TradeServices/ >> notes.md
           test -s notes.md
-          (cd build && zip -qr "../Wyft-$version.zip" Wyft)
-          gh release create "$tag" "Wyft-$version.zip" --target "$GITHUB_SHA" \
+          packages='["Wyft"]'
+          for addon in Wyft_Crafting Wyft_TradeServices; do
+            if ! git diff --quiet "$previous" "$GITHUB_SHA" -- "$addon/$addon.toc"; then
+              packages=$(jq -c --arg addon "$addon" '. + [$addon]' <<< "$packages")
+            fi
+          done
+          gh release create "$tag" build/*.zip --target "$GITHUB_SHA" \
             --title "Wyft $version" --notes-file notes.md
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
 
   curseforge:
     needs: release
     if: needs.release.outputs.tag != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: ${{ fromJSON(needs.release.outputs.packages) }}
     uses: ./.github/workflows/curseforge.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
-      preview: false
+      addon: ${{ matrix.addon }}
+      preview: ${{ (matrix.addon == 'Wyft_Crafting' && !vars.CURSEFORGE_CRAFTING_ID) || (matrix.addon == 'Wyft_TradeServices' && !vars.CURSEFORGE_TRADE_ID) }}
     secrets:
       CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}

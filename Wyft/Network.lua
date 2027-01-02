@@ -89,11 +89,6 @@ local function send(target, ...)
     return ok and (result == nil or result == true or result == (codes and codes.Success or 0))
 end
 
-function W.sendTradeLink(code)
-    local link = W.tradePackets(code)[1]
-    if link and listings.craft then send(nil,"P",listings.craft.token,link) end
-end
-
 local function advertise(d)
     if not W.channelID then return end
     local ok
@@ -101,17 +96,11 @@ local function advertise(d)
         ok = send(nil, "A", faction, d.token, d.fare, #queue, d.zone, d.spot)
     else
         ok = send(nil, "S", faction, d.token, d.fare, #queue, d.zone, d.spot, d.service, d.spec)
-        if ok and d.service == "craft" then
-            -- Send links separately to stay within the packet limit.
-            local links = W.tradePackets(d.spec)
-            for i=1,#links,3 do
-                send(nil,"P",d.token,unpack(links,i,math.min(i+2,#links)))
-            end
-        end
     end
     -- Optional presentation data.
     if ok then
-        local success,ranks = pcall(W.skillSummary,d)
+        local success,ranks
+        if W.skillSummary and d.service=="craft" then success,ranks=pcall(W.skillSummary,d) end
         local _,race = UnitRace("player")
         send(nil,"M",d.token,W.class,UnitLevel("player"),UnitGUID("player") or "-",success and ranks or "-",
             race or "-",UnitSex("player") or 0)
@@ -130,7 +119,7 @@ end
 function W.start(spot, price, service, spec, meetingZone)
     if not prefix then return W.notice("Cannot verify your faction, ruleset or realm. Marketplace offline.") end
     if not service then return W.notice("Choose a service before posting.") end
-    if not W.canOffer(service) or (service ~= "craft" and W.services[service].class ~= select(2, UnitClass("player"))) then
+    if not W.canOffer(service) then
         return W.notice("Your class cannot offer this service.")
     end
     spec = spec or ""
@@ -155,6 +144,7 @@ function W.start(spot, price, service, spec, meetingZone)
     if not valid(spot, 48) then return W.notice("Use a short landmark without | or control characters.") end
     if not fare then return W.notice("Enter gold from 0 to 99999.99, e.g. 1.50.") end
     WyftDB.prices[service] = price
+    WyftDB.lastOffers[service]={origin=origin,zone=meetingZone,spot=spot,spec=spec}
     local d = {zone=zone, origin=origin, spot=spot, fare=fare, token=token(), service=service, spec=spec}
     listings[service] = d
     W.notice("Listing " .. W.location(d) .. " for " .. W.money(fare) .. ".")
@@ -357,7 +347,9 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
     if not prefix or p ~= prefix or not valid(sender, 100) or sender == "" or not sameRealm(sender) or key(sender) == me
        or type(text) ~= "string" or #text > 250 then return end
     local from, now = key(sender), GetTime()
+    if not W.services.craft and text:match("^[PVKL]|") then return end
     if text:sub(1,1)=="J" then
+        if not W.orders then return end
         if route=="WHISPER" or (route=="CHANNEL" and W.channelID and
             (type(localID)~="number" or localID<=0 or localID==W.channelID)) then
             W.orders.receive(sender,route,strsplit("|",text))
@@ -385,21 +377,9 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
             end
             return
         end
-        if kind == "M" or kind == "P" or kind == "X" then old,k = byToken(from,id) end
+        if kind == "M" or kind == "X" then old,k = byToken(from,id) end
         if kind == "M" then
             if old and old.token == id and not spec then readProfile(old,a,b,c,zone,spot,service,senderGUID) end
-            return
-        end
-        if kind == "P" then
-            if not old or old.service ~= "craft" or old.token ~= id or zone or not a then return end
-            local owner = type(senderGUID) == "string" and senderGUID:match("^Player%-%d+%-%x+$")
-            for _,payload in ipairs({a,b,c}) do
-                local code = W.tradeCode(payload,owner)
-                if code and old.spec:find(code,1,true) then
-                    old.links = old.links or {}
-                    if old.links[code] ~= payload then old.links[code],W.dirty = payload,true end
-                end
-            end
             return
         end
         if kind == "X" and old and old.token == id then
@@ -424,7 +404,6 @@ local function receive(p, text, route, sender, _, language, localID, _, _, _, _,
             offers[k] = {name=sender, token=a, fare=tonumber(b), waiting=tonumber(c),
                             zone=zone, spot=spot, expires=now+65, service=service, spec=spec,
                              version=old and old.token==a and old.version or nil,
-                             links=old and old.token == a and old.spec == spec and old.links or nil,
                             profile=old and old.token == a and old.spec == spec and old.profile or nil}
             W.dirty = true
         end
@@ -499,7 +478,7 @@ local function connectScope()
     prefix,channel,faction=p,c,side
     W.initReviews(send,key,sameRealm,me,prefix)
     W.scopeMissing=nil
-    W.initOrders(send,key,token,identifier,valid,faction)
+    if W.initOrders then W.initOrders(send,key,token,identifier,valid,faction) end
     W.dirty=true
 end
 
@@ -559,7 +538,7 @@ local function tick()
         nextPing = now + 20
         send(ride.row.name, "H", ride.id)
     end
-    if prefix then W.orders.tick(now) end
+    if prefix and W.orders then W.orders.tick(now) end
     W.refresh()
 end
 
@@ -569,11 +548,9 @@ function W.connect()
 end
 
 local frame = CreateFrame("Frame")
+W.events=frame
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
-frame:RegisterEvent("TRADE_SKILL_SHOW")
-frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
-frame:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 local capturePending
 frame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
@@ -583,8 +560,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
         W.class = select(2, UnitClass("player"))
         WyftDB.prices = WyftDB.prices or {}
         WyftDB.providers = WyftDB.providers or {}
-        WyftDB.books = WyftDB.books or {}
-        WyftDB.orderHistory = WyftDB.orderHistory or {}
+        WyftDB.lastOffers=WyftDB.lastOffers or {}
+        W.prepareModules()
         connectScope()
         if W.canOffer("summon") and WyftDB.price and not WyftDB.prices.summon then
             WyftDB.prices.summon = WyftDB.price
@@ -593,7 +570,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         C_Timer.NewTicker(1, tick)
     elseif event == "CHAT_MSG_ADDON" then
         if active then receive(...) end
-    else
+    elseif W.captureLink then
         W.captureLink()
         -- The first event can fire before the profession's Link button is ready.
         if not capturePending and C_Timer.After then

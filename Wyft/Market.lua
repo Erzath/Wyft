@@ -3,13 +3,41 @@ local _, W = ...
 W.services = {
     summon = {name="Summon", class="WARLOCK", group=true},
     portal = {name="Portal", class="MAGE", category="travel", group=true},
-    food = {name="Food", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
-    water = {name="Water", class="MAGE", category="supplies", hint="Quantity (e.g. 20)"},
-    combo = {name="Food + water", class="MAGE", category="supplies", hint="Quantity of each"},
-    lock = {name="Lockpicking", class="ROGUE", hint="Your skill (per lock)"},
-    craft = {name="Crafting"},
 }
-W.categories = {"summon", "portal", "food", "water", "combo", "lock", "craft"}
+W.categories = {"summon","portal"}
+W.sections={{"all","All","INV_Scroll_03"},{"summon","Summons","Spell_Shadow_Twilight"},
+    {"travel","Portals","Spell_Arcane_PortalStormWind"}}
+
+-- Dependent addons load after this TOC and before PLAYER_LOGIN. Register
+-- declarations first, then build the board once in deterministic order.
+local modules={}
+WyftModules={api=1}
+function WyftModules.register(version,id,definition)
+    if version~=WyftModules.api or modules[id] or W.modulesReady then return end
+    modules[id]=definition
+    return W
+end
+function W.prepareModules()
+    if W.modulesReady then return end
+    W.modulesReady=true
+    local ids={}
+    for id in pairs(modules) do ids[#ids+1]=id end
+    table.sort(ids,function(a,b)
+        local x,y=modules[a].order,modules[b].order
+        if x==y then return a<b end
+        return x<y
+    end)
+    for _,id in ipairs(ids) do
+        local m=modules[id]
+        for _,info in ipairs(m.services) do
+            assert(not W.services[info.id],"Duplicate Wyft service")
+            W.services[info.id]=info
+            W.categories[#W.categories+1]=info.id
+        end
+        for _,tab in ipairs(m.sections) do W.sections[#W.sections+1]=tab end
+        if m.init then m.init() end
+    end
+end
 
 local portals = {
     Alliance = {{"Stormwind",10059}, {"Ironforge",11416}, {"Darnassus",11419}},
@@ -34,13 +62,13 @@ end
 
 function W.canOffer(service)
     local info = W.services[service]
-    return info ~= nil and (service == "craft" or info.class == W.class)
+    return info ~= nil and (not info.class or info.class == W.class)
 end
 
 function W.validSpec(service, spec)
     if not W.services[service] or type(spec) ~= "string" then return false end
     if service == "summon" then return spec == "" end
-    if service == "craft" then return W.validProfessions(spec) end
+    if W.services[service].validate then return W.services[service].validate(spec) end
     if service == "portal" then
         return #spec <= 48 and spec:find("%S") ~= nil and not spec:find("[%c|]")
     end
@@ -50,12 +78,8 @@ end
 function W.description(row)
     local name = W.services[row.service].name
     if row.service == "summon" then return name end
-    if row.service == "craft" then
-        return W.professionNames(row.spec)
-    end
     if row.service == "portal" then return name .. " to " .. row.spec end
-    if row.service == "lock" then return name .. " (skill " .. row.spec .. ", 1 lock)" end
-    return name .. " x" .. row.spec .. (row.service == "combo" and " each" or "")
+    return W.services[row.service].describe(row)
 end
 
 -- Rank only public service attributes. Save the shuffled position for ties

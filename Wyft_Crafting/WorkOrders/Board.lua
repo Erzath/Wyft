@@ -1,4 +1,6 @@
-local _, W = ...
+local _,module=...
+local W=module.core
+if not W then return end
 local O,caption=W.orders,W.style.caption
 local sorts={"Oldest first","Highest tip","Expiring soon"}
 local skills={"All skills","My professions","Within rank","Known recipes"}

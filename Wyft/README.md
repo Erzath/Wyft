@@ -1,4 +1,4 @@
-# Wyft 0.20.0
+# Wyft 0.21.0
 
 Copyright © 2026 Wyft contributors. Licensed under the GNU General Public
 License version 3 only (GPL-3.0-only), without warranty. See `LICENSE` in
@@ -11,6 +11,19 @@ Older versions use a separate network and cannot exchange listings or orders
 with this version.
 
 ## Install
+
+**Upgrading from 0.20 or earlier?** Wyft now includes Summons and Portals.
+Install only the optional modules you want, alongside Wyft:
+
+| Folder | Adds |
+| --- | --- |
+| `Wyft_TradeServices` | Food & Water and Lockpicking |
+| `Wyft_Crafting` | Crafting, profession viewer, recipes and Work Orders |
+
+Each module requires Wyft 0.21.0 or newer, not the other module. Enable it
+on both players' clients. The sidebar adjusts at login. Keep the `WTF` folder:
+existing prices, ratings, order drafts, professions and history stay in WyftDB.
+Back up custom artwork before replacing the old Wyft addon folder.
 
 Install [Wyft on CurseForge](https://www.curseforge.com/wow/addons/wyft-summons-portals-more)
 or use the ZIP attached to a stable GitHub release.
@@ -39,7 +52,7 @@ No media addon is required.
 
 - **Town board** uses parchment and a wooden frame. **Classic** uses the game's
   dark dialog frame and gold text.
-- **Modern** uses flat, dark blue panels with teal accents and PT Sans when
+- **Modern** is the new default. It uses dark blue panels with teal accents and PT Sans when
   available. **Match UI** reads the active NaowhForever theme and fonts if
   available. Otherwise it uses a dark layout with the registered Naowh font
   or your game UI font. Reopen Options to refresh after changing profiles.
@@ -78,7 +91,7 @@ No media addon is required.
 ## Browse and offer services
 
 Open `/wyft` to browse **All** services. Choose a category in the left sidebar.
-**Summons** shows Warlocks. **Travel** shows Mage portals. **Food & Water**
+**Summons** shows Warlocks. **Portals** shows Mage portals. **Food & Water**
 includes food, water and combination bundles. Click **Any service** to narrow
 those offers. **Lockpicking** lets you set a minimum skill, and **Crafting**
 lets you select a profession. Use **All** to browse across categories.
@@ -112,7 +125,7 @@ total for one booking:
 - **Mage portal:** click **Choose city**. Alliance destinations are Stormwind,
   Ironforge and Darnassus; Horde destinations are Orgrimmar, Undercity and
   Thunder Bluff. Unlearned spells are disabled when spellbook data is available.
-  Customers use **Travel → All cities** to choose a destination. The meeting
+  Customers use **Portals → All cities** to choose a destination. The meeting
   point is where the Mage casts the portal.
 - **Mage food or water:** enter the number of items, not stacks. For
   **Food + water**, entering `20` means 20 food **and** 20 water. Confirm
@@ -140,7 +153,7 @@ material to narrow results. Missing icons use the game's item or enchant icon,
 then a representative slot or category image. **Find crafters** sets the profession and minimum
 skill in Crafting. Click **View** to check their last shared recipes.
 Data: LibForeverProfessions and AllTheThings, build 1.60.1.71619. See
-`WorkOrders/Credits.txt` for sources and attribution. No library install needed.
+`Wyft_Crafting/WorkOrders/Credits.txt` for sources and attribution. No library install needed.
 
 **Select** a recipe to see its required materials. Enter the number of crafts
 (not output items); the preview accounts for batch sizes. **Check bags** reads
@@ -154,6 +167,7 @@ meeting point and notes to other Wyft users on your faction. Keep private
 information out of notes. You can have one active order and one claim.
 **Available** shows nearby channel users' orders as they arrive (allow 25
 seconds). Click **Details** then **Claim order** only if you know the recipe.
+Use **Options → Orders: auto invite** to switch to manual invitations.
 The customer's addon confirms the first claim it accepts. The confirmed
 crafter's client requests a party invite for the customer unless already grouped
 together. If blocked, use `/invite Name`. Wait for confirmation
@@ -247,6 +261,8 @@ a review. Only eligible completed Wyft summons and portals enable **Publish**.
 Select a separate public score and optional outcome, then publish or withdraw.
 Customer and provider scores are separate. A newer vote replaces your previous
 vote for that character and role. The review names both characters.
+Use `/wyft buyer Name` or `/wyft seller Name` to revisit a player, remove
+Avoid or withdraw a published review even after a booking leaves History.
 
 Feedback comes from players, not verified payments. Each client sees its own
 30-day sample, not a global database. **Check online** asks online reviewers

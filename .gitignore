@@ -5,6 +5,8 @@
 !/LICENSE
 !/SECURITY.md
 !/Wyft/
+!/Wyft_TradeServices/
+!/Wyft_Crafting/
 /Wyft/Artwork/*.tga
 !/tests/
 !/docs/

@@ -2,6 +2,9 @@ name: Upload to CurseForge
 on:
   workflow_call:
     inputs:
+      addon:
+        required: true
+        type: string
       tag:
         required: true
         type: string
@@ -13,6 +16,11 @@ on:
         required: true
   workflow_dispatch:
     inputs:
+      addon:
+        description: Package to submit
+        required: true
+        type: choice
+        options: [Wyft, Wyft_Crafting, Wyft_TradeServices]
       tag:
         description: Published stable GitHub release tag (e.g. v0.19.2)
         required: true
@@ -27,6 +35,9 @@ jobs:
   upload:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      ADDON: ${{ inputs.addon }}
+      HOLD_CORE: ${{ !vars.CURSEFORGE_CRAFTING_ID || !vars.CURSEFORGE_TRADE_ID }}
     steps:
       - name: Fetch the published addon ZIP
         env:
@@ -35,7 +46,8 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,body > release.json
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "Wyft-${TAG#v}.zip"
+          [[ "$ADDON" =~ ^Wyft(_Crafting|_TradeServices)?$ ]] || exit 1
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$ADDON-*.zip"
       - name: Validate archive and prepare metadata
         env:
           TAG: ${{ inputs.tag }}
@@ -43,15 +55,19 @@ jobs:
           python3 - <<'PY'
           import json, os, re, zipfile
           from pathlib import Path
-          version = os.environ["TAG"][1:]
+          addon = os.environ["ADDON"]
+          path, = Path(".").glob(f"{addon}-*.zip")
+          version = path.stem[len(addon)+1:]
+          if not re.fullmatch(r"\d+\.\d+\.\d+",version) or (addon=="Wyft" and os.environ["TAG"]!="v"+version):
+              raise SystemExit("Invalid package version")
           kind = "release"
           release = json.loads(Path("release.json").read_text())
           if release["isDraft"] or release["isPrerelease"]:
               raise SystemExit("Tag and published release status do not match")
-          with zipfile.ZipFile(f"Wyft-{version}.zip") as archive:
-              if archive.testzip() or not {"Wyft/LICENSE", "Wyft/SECURITY.md"} <= set(archive.namelist()):
+          with zipfile.ZipFile(path) as archive:
+              if archive.testzip() or not {f"{addon}/LICENSE", f"{addon}/SECURITY.md"} <= set(archive.namelist()):
                   raise SystemExit("Invalid archive or missing notices")
-              toc = archive.read("Wyft/Wyft.toc").decode().splitlines()
+              toc = archive.read(f"{addon}/{addon}.toc").decode().splitlines()
           if f"## Version: {version}" not in toc:
               raise SystemExit("TOC version does not match tag")
           interfaces = next(line.split(":",1)[1] for line in toc if line.startswith("## Interface:"))
@@ -61,27 +77,44 @@ jobs:
               if not re.fullmatch(r"160\d\d", code):
                   raise SystemExit("Review new interface version before uploading")
               versions.append(f"1.60.{int(code[-2:])}")
-          metadata = dict(displayName=f"Wyft {version}", releaseType=kind, gameVersionNames=versions,
+          metadata = dict(displayName=f"{addon} {version}", releaseType=kind, gameVersionNames=versions,
                           changelogType="markdown", changelog=release["body"] or f"Wyft {version}")
+          if addon!="Wyft":
+              if "## Dependencies: Wyft" not in toc:
+                  raise SystemExit("Missing dependency on Wyft")
+              metadata["relations"]={"projects":[{"slug":"wyft-summons-portals-more","type":"requiredDependency"}]}
+          elif os.environ["HOLD_CORE"]=="true":
+              metadata["isMarkedForManualRelease"]=True
+              print("Stage core for manual publication while module projects are pending.")
           Path("metadata.json").write_text(json.dumps(metadata))
           print(metadata["displayName"], kind, versions)
           PY
       - name: Submit to CurseForge for moderation
         if: ${{ !inputs.preview }}
         env:
-          PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CORE: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CRAFT: ${{ vars.CURSEFORGE_CRAFTING_ID }}
+          TRADE: ${{ vars.CURSEFORGE_TRADE_ID }}
           TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
-          [[ "$PROJECT" =~ ^[0-9]+$ && -n "$TOKEN" ]] || { echo "Configure CURSEFORGE_PROJECT_ID and CURSEFORGE_TOKEN first."; exit 1; }
+          case "$ADDON" in
+            Wyft) PROJECT=$CORE ;;
+            Wyft_Crafting) PROJECT=$CRAFT ;;
+            Wyft_TradeServices) PROJECT=$TRADE ;;
+            *) exit 1 ;;
+          esac
+          [[ "$PROJECT" =~ ^[0-9]+$ && -n "$TOKEN" ]] || { echo "Configure the project ID and token first."; exit 1; }
+          [[ "$ADDON" == Wyft || "$PROJECT" != "$CORE" ]] || exit 1
+          archive=("$ADDON"-*.zip)
           curl --fail-with-body --silent --show-error --max-time 120 \
             -H "X-Api-Token: $TOKEN" \
             -F 'metadata=<metadata.json;type=application/json' \
-            -F "file=@Wyft-${TAG#v}.zip;type=application/zip" \
+            -F "file=@${archive[0]};type=application/zip" \
             "https://wow.curseforge.com/api/projects/$PROJECT/upload-file" > response.json || {
               jq -r '.errorMessage // .message // .error // "Upload failed"' response.json || true
               exit 1
             }
           file_id=$(jq -er '.id | select(type=="number" and .>0)' response.json)
           echo "CurseForge accepted $TAG as file $file_id"
-          echo "[$TAG submitted to CurseForge (file $file_id)](https://www.curseforge.com/wow/addons/wyft-summons-portals-more/files/$file_id)" >> "$GITHUB_STEP_SUMMARY"
+          echo "$ADDON submitted to CurseForge (file $file_id)" >> "$GITHUB_STEP_SUMMARY"

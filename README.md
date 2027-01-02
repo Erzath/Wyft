@@ -1,4 +1,4 @@
-# Wyft
+# Wyft — Summons & Portals
 
 [![Lua 5.1 checks](https://github.com/Erzath/Wyft/actions/workflows/check.yml/badge.svg)](https://github.com/Erzath/Wyft/actions/workflows/check.yml)
 [License: GPL-3.0-only](LICENSE) · [Security policy](SECURITY.md) ·
@@ -7,6 +7,15 @@
 Wyft is a free player services board for **WoW Forever**. Browse by service,
 location, price and queue length. Providers set their own prices, including
 free services, and manage a first-come, first-served queue.
+
+**Upgrading?** From 0.21.0, install `Wyft` for transportation. Add either
+or both optional downloads from the [same release](https://github.com/Erzath/Wyft/releases/latest):
+
+- [Wyft - Trade Services](Wyft_TradeServices/README.md): food, water and lockpicking.
+- [Wyft - Crafting & Work Orders](Wyft_Crafting/README.md): profession listings, recipe viewer and orders.
+
+Each module depends on Wyft alone. Enable the same module as the players you
+want to interact with. Keep your WTF folder to preserve per-character data.
 
 | Class | Services | Price covers |
 | --- | --- | --- |
@@ -25,8 +34,8 @@ a whisper for you to review and send.
 
 **[Work Orders](Wyft/README.md#work-orders):** Use `/wyft orders` to search
 2,234 Forever recipes, check materials against your bags and post a request.
-The confirmed crafter invites the customer automatically. Both players
-confirm completion. No additional addon is required.
+The confirmed crafter can invite automatically or manually. Both players
+confirm completion. Requires Wyft - Crafting & Work Orders.
 
 List multiple services at once with separate prices and a shared queue.
 For example, a Rogue can offer both Lockpicking and Engineering.
@@ -42,7 +51,8 @@ and behavior on busy realms still need player testing.
 
 ## Get started
 
-1. Extract the **Wyft** folder from the release asset into `Interface\AddOns`.
+1. Exit WoW. Extract each selected ZIP into `Interface\AddOns` so the folders
+   sit side by side. Replace the old Wyft folder after backing up custom artwork.
 2. Enable Wyft at character selection. Left-click the minimap **W** or type
    `/wyft` to browse. Right-click to offer services. Drag to reposition the
    button, or use `/wyft minimap reset` to restore it.
@@ -71,7 +81,8 @@ and later use a separate network from 0.17.0. See the [player guide](Wyft/README
 | Where to look | What to check |
 | --- | --- |
 | [Market.lua](Wyft/Market.lua) | Price first, then queue length, or the reverse if the customer prefers. Exact ties are shuffled locally. |
-| [Crafting.lua](Wyft/Crafting.lua) | Native profession links, published professions and skill ranks. |
+| [Crafting.lua](Wyft_Crafting/Crafting.lua) | Saved profession recipes, published professions and skill ranks. |
+| [Reviews.lua](Wyft/Reviews.lua) | Public travel feedback, role separation, expiry and withdrawals. |
 | [Network.lua](Wyft/Network.lua) | Listing expiry, request IDs, sender checks, and queue order. |
 | [Window.lua](Wyft/Window.lua) | What a customer sees and how a provider is selected. |
 | [Listings.lua](Wyft/Listings.lua) | Card and list layouts, portraits and displayed skills. |
